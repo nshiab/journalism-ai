@@ -17,27 +17,7 @@ import { processResponse } from "./helpers/processResponse.ts";
 /** A file entry passed to {@link askGemini} via the `files` option.
  * @inline
  */
-export type GeminiFile = {
-  /** Local path, `gs://` Cloud Storage URI, or HTTP(S) URL to the file. */
-  path: string;
-  /** The file's media type. */
-  type: "image" | "video" | "audio" | "pdf" | "text";
-  /**
-   * Clip a video or set its frame sampling rate. Only used with `type: "video"`.
-   * @example
-   * ```ts
-   * { startOffset: "0s", endOffset: "10s", fps: 0.5 }
-   * ```
-   */
-  videoMetadata?: {
-    /** Clip start as a duration in seconds, for example `"3.5s"`. */
-    startOffset?: string;
-    /** Clip end as a duration in seconds, for example `"10s"`. */
-    endOffset?: string;
-    /** Frames sampled per second. Gemini defaults to 1 when omitted. */
-    fps?: number;
-  };
-};
+export type GeminiFile = NonNullable<AskGeminiOptions["files"]>[number];
 
 /** The detailed response shape returned by {@link askGemini}.
  * @inline
@@ -66,26 +46,9 @@ export type GeminiDetailedResponse<TResponse = unknown> = {
 /** Configuration accepted by {@link askGemini}.
  * @inline
  */
-export type AskGeminiOptions<TResponse = unknown> = {
-  systemPrompt?: string;
-  model?: string;
-  apiKey?: string;
-  vertex?: boolean;
-  project?: string;
-  location?: string;
-  webSearch?: boolean;
-  files?: GeminiFile[];
-  schemaJson?: unknown;
-  /** Cache the model response before user processing, not the callback output. Defaults to true. */
-  cache?: boolean;
-  /** Transform or validate the model response on every call, including cache hits. The callback output is never cached; rejected cached responses are removed. */
-  processResponse?: (response: unknown) => TResponse | Promise<TResponse>;
-  thinkingBudget?: number;
-  thinkingLevel?: "minimal" | "low" | "medium" | "high";
-  temperature?: number;
-  safetyEnabled?: boolean;
-  geminiParameters?: Partial<GenerateContentParameters>;
-};
+export type AskGeminiOptions<TResponse = unknown> = NonNullable<
+  Parameters<typeof askGemini<TResponse>>[1]
+>;
 
 /**
  * Interacts with Google's Gemini models to perform a wide range of tasks,
@@ -211,7 +174,46 @@ export type AskGeminiOptions<TResponse = unknown> = {
  */
 export default function askGemini<TResponse = unknown>(
   prompt: string,
-  options?: AskGeminiOptions<TResponse>,
+  options?: {
+    systemPrompt?: string;
+    model?: string;
+    apiKey?: string;
+    vertex?: boolean;
+    project?: string;
+    location?: string;
+    webSearch?: boolean;
+    files?: {
+      /** Local path, `gs://` Cloud Storage URI, or HTTP(S) URL to the file. */
+      path: string;
+      /** The file's media type. */
+      type: "image" | "video" | "audio" | "pdf" | "text";
+      /**
+       * Clip a video or set its frame sampling rate. Only used with `type: "video"`.
+       * @example
+       * ```ts
+       * { startOffset: "0s", endOffset: "10s", fps: 0.5 }
+       * ```
+       */
+      videoMetadata?: {
+        /** Clip start as a duration in seconds, for example `"3.5s"`. */
+        startOffset?: string;
+        /** Clip end as a duration in seconds, for example `"10s"`. */
+        endOffset?: string;
+        /** Frames sampled per second. Gemini defaults to 1 when omitted. */
+        fps?: number;
+      };
+    }[];
+    schemaJson?: unknown;
+    /** Cache the model response before user processing, not the callback output. Defaults to true. */
+    cache?: boolean;
+    /** Transform or validate the model response on every call, including cache hits. The callback output is never cached; rejected cached responses are removed. */
+    processResponse?: (response: unknown) => TResponse | Promise<TResponse>;
+    thinkingBudget?: number;
+    thinkingLevel?: "minimal" | "low" | "medium" | "high";
+    temperature?: number;
+    safetyEnabled?: boolean;
+    geminiParameters?: Partial<GenerateContentParameters>;
+  },
 ): Promise<GeminiDetailedResponse<TResponse>>;
 export default async function askGemini(
   prompt: string,
