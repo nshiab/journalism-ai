@@ -22,15 +22,15 @@ export type GeminiFile = NonNullable<AskGeminiOptions["files"]>[number];
 /** The detailed response shape returned by {@link askGemini}.
  * @inline
  */
-export type GeminiDetailedResponse<TResponse = unknown> = Awaited<
-  ReturnType<typeof askGemini<TResponse>>
+export type GeminiDetailedResponse<ResponseValue = unknown> = Awaited<
+  ReturnType<typeof askGemini<ResponseValue>>
 >;
 
 /** Configuration accepted by {@link askGemini}.
  * @inline
  */
-export type AskGeminiOptions<TResponse = unknown> = NonNullable<
-  Parameters<typeof askGemini<TResponse>>[1]
+export type AskGeminiOptions<ResponseValue = unknown> = NonNullable<
+  Parameters<typeof askGemini<ResponseValue>>[1]
 >;
 
 /**
@@ -153,9 +153,10 @@ export type AskGeminiOptions<TResponse = unknown> = NonNullable<
  * @param options.safetyEnabled - Override safety filter defaults; this library requires `true` with API-key authentication.
  * @param options.geminiParameters - Extra params merged into `generateContent` and included in the cache key. Requests with a custom fetch implementation or callable tools bypass the cache.
  *
+ * @typeParam ResponseValue - The type of `result.response`. Inferred from `processResponse` when provided and defaults to `unknown`.
  * @category AI
  */
-export default function askGemini<TResponse = unknown>(
+export default function askGemini<ResponseValue = unknown>(
   prompt: string,
   options?: {
     systemPrompt?: string;
@@ -190,7 +191,7 @@ export default function askGemini<TResponse = unknown>(
     /** Cache the model response before user processing, not the callback output. Defaults to true. */
     cache?: boolean;
     /** Transform or validate the model response on every call, including cache hits. The callback output is never cached; rejected cached responses are removed. */
-    processResponse?: (response: unknown) => TResponse | Promise<TResponse>;
+    processResponse?: (response: unknown) => ResponseValue | Promise<ResponseValue>;
     thinkingBudget?: number;
     thinkingLevel?: "minimal" | "low" | "medium" | "high";
     temperature?: number;
@@ -198,7 +199,7 @@ export default function askGemini<TResponse = unknown>(
     geminiParameters?: Partial<GenerateContentParameters>;
   },
 ): Promise<{
-  response: TResponse;
+  response: ResponseValue;
   fromCache: boolean;
   prompt: string;
   systemPrompt: string | null;
