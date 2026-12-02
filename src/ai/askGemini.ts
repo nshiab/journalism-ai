@@ -18,10 +18,25 @@ import { processResponse } from "./helpers/processResponse.ts";
  * @inline
  */
 export type GeminiFile = {
-  /** Local path or `gs://` GCS URL to the file. */
+  /** Local path, `gs://` Cloud Storage URI, or HTTP(S) URL to the file. */
   path: string;
   /** The file's media type. */
   type: "image" | "video" | "audio" | "pdf" | "text";
+  /**
+   * Clip a video or set its frame sampling rate. Only used with `type: "video"`.
+   * @example
+   * ```ts
+   * { startOffset: "0s", endOffset: "10s", fps: 0.5 }
+   * ```
+   */
+  videoMetadata?: {
+    /** Clip start as a duration in seconds, for example `"3.5s"`. */
+    startOffset?: string;
+    /** Clip end as a duration in seconds, for example `"10s"`. */
+    endOffset?: string;
+    /** Frames sampled per second. Gemini defaults to 1 when omitted. */
+    fps?: number;
+  };
 };
 
 /** The detailed response shape returned by {@link askGemini}.
@@ -85,8 +100,10 @@ export type AskGeminiOptions<TResponse = unknown> = {
  * and optimize heavier processing, especially for large workloads.
  * Set `cache: false` to disable caching.
  *
- * **File handling**: pass files via `files: [{ path, type }]`. Local paths and
- * `gs://` GCS URLs are both supported for images, audio, video, PDF, and text.
+ * **File handling**: pass files via `files: [{ path, type }]`. Attach local files,
+ * `gs://` Cloud Storage URIs, or publicly accessible HTTP(S) URLs. Use
+ * `type: "video"` for YouTube URLs. For YouTube URLs and other video files,
+ * you can set `videoMetadata` with `startOffset`, `endOffset`, and `fps`.
  *
  * **Web Search Grounding**: set `webSearch: true` to let the model search the
  * web in real time (extra API cost).
@@ -154,6 +171,20 @@ export type AskGeminiOptions<TResponse = unknown> = {
  *
  * @example
  * ```ts
+ * // Analyze the first five seconds of a public YouTube video.
+ * // At 0.5 fps, Gemini samples one frame every two seconds.
+ * const result = await askGemini("Describe what happens in this clip.", {
+ *   files: [{
+ *     path: "https://www.youtube.com/watch?v=0cBh_LwbkfE",
+ *     type: "video",
+ *     videoMetadata: { startOffset: "0s", endOffset: "5s", fps: 0.5 },
+ *   }],
+ * });
+ * console.log(result.response);
+ * ```
+ *
+ * @example
+ * ```ts
  * // Access token usage and estimated cost directly from the response.
  * const result = await askGemini("What is the capital of France?");
  * console.log(result.response); // "Paris"
@@ -168,13 +199,13 @@ export type AskGeminiOptions<TResponse = unknown> = {
  * @param options.project - GCP project ID; defaults to `AI_PROJECT` env var.
  * @param options.location - GCP location; defaults to `AI_LOCATION` env var.
  * @param options.webSearch - Enable web search grounding (extra cost).
- * @param options.files - Files to send alongside the prompt, in order. Each entry has a `path` (local path or `gs://` URL) and a `type` (`"image"`, `"video"`, `"audio"`, `"pdf"`, or `"text"`). All files are appended as separate content parts after the prompt.
+ * @param options.files - Files to send alongside the prompt, in order. Each entry has a `path` (local path, `gs://` URI, or HTTP(S) URL) and a `type` (`"image"`, `"video"`, `"audio"`, `"pdf"`, or `"text"`). For YouTube URLs and other video files, you can set `videoMetadata` with `startOffset`, `endOffset`, and `fps`. All files are appended as separate content parts after the prompt.
  * @param options.schemaJson - Zod JSON schema for structured output.
  * @param options.thinkingBudget - Reasoning token budget. Use `0` to disable thinking, `-1` for a dynamic budget, or a positive number for a fixed budget. Ignored when `thinkingLevel` is provided.
  * @param options.thinkingLevel - Thinking level: "minimal" | "low" | "medium" | "high".
  * @param options.temperature - Sampling temperature sent to Gemini.
  * @param options.safetyEnabled - Override safety filter defaults; this library requires `true` with API-key authentication.
- * @param options.geminiParameters - Extra params merged into `generateContent`.
+ * @param options.geminiParameters - Extra params merged into `generateContent` and included in the cache key. Requests with a custom fetch implementation or callable tools bypass the cache.
  *
  * @category AI
  */
@@ -255,31 +286,26 @@ export default async function askGemini(
   // Build contents
   const contents: ContentListUnion = [];
 
-  const mimeTypes: Record<string, string> = {
+  const mimeTypes: Record<GeminiFile["type"], string> = {
     image: "image/jpeg",
     audio: "audio/mp3",
     video: "video/mp4",
     pdf: "application/pdf",
+    text: "text/plain",
   };
 
   contents.push(prompt);
 
-  for (const { path, type } of options.files ?? []) {
-    if (type === "text") {
-      if (path.startsWith("gs://")) {
-        contents.push({ fileData: { fileUri: path, mimeType: "text/plain" } });
-      } else {
-        const textContent = readFileSync(path, { encoding: "utf-8" });
-        contents.push(textContent);
-      }
+  for (const { path, type, videoMetadata } of options.files ?? []) {
+    const mimeType = mimeTypes[type];
+    const metadata = type === "video" && videoMetadata ? { videoMetadata } : {};
+    if (path.startsWith("gs://") || /^https?:\/\//i.test(path)) {
+      contents.push({ fileData: { fileUri: path, mimeType }, ...metadata });
+    } else if (type === "text") {
+      contents.push(readFileSync(path, { encoding: "utf-8" }));
     } else {
-      const mimeType = mimeTypes[type];
-      if (path.startsWith("gs://")) {
-        contents.push({ fileData: { fileUri: path, mimeType } });
-      } else {
-        const base64Data = readFileSync(path, { encoding: "base64" });
-        contents.push({ inlineData: { data: base64Data, mimeType } });
-      }
+      const data = readFileSync(path, { encoding: "base64" });
+      contents.push({ inlineData: { data, mimeType }, ...metadata });
     }
   }
 
@@ -348,7 +374,18 @@ export default async function askGemini(
   };
 
   // Cache check
-  const cacheFiles = (options.cache ?? true) ? initCache(params) : null;
+  const overrides = options.geminiParameters;
+  const hasExecutableOverrides =
+    overrides?.config?.httpOptions?.fetch !== undefined ||
+    overrides?.config?.tools?.some((tool) => "callTool" in tool);
+  const cacheFiles =
+    (options.cache ?? true) && !hasExecutableOverrides
+      ? initCache({
+          ...params,
+          // An explicit undefined still replaces a default during the shallow merge.
+          geminiParameters: overrides && Object.entries(overrides),
+        })
+      : null;
   if (cacheFiles) {
     const hit = await readAndProcessCache(
       cacheFiles.cacheFile,
@@ -363,7 +400,7 @@ export default async function askGemini(
   // API call
   const result = await client.models.generateContent({
     ...params,
-    ...options.geminiParameters,
+    ...overrides,
   });
 
   let thoughts: string | null = null;

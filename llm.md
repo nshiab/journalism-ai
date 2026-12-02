@@ -56,7 +56,7 @@ for development commands.
 
 > **askGemini**\<`TResponse`\>(`prompt`, `options?`): `Promise`\<\{ `durationMs`: `number`; `estimatedCost`: `number` \| `null`; `files`: `object`[]; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number`; `prompt`: `string`; `promptTokenCount`: `number`; `response`: `TResponse`; `safetyEnabled`: `boolean`; `systemPrompt`: `string` \| `null`; `thinkingLevel`: `"minimal"` \| `"low"` \| `"medium"` \| `"high"` \| `null`; `thoughts`: `string` \| `null`; `thoughtsTokenCount`: `number`; `tokensPerSecond`: `number` \| `null`; `totalTokens`: `number`; `webSearch`: `boolean`; \}\>
 
-Defined in: [askGemini.ts:181](https://github.com/nshiab/journalism-ai/blob/v3.0.7/src/ai/askGemini.ts#L181)
+Defined in: [askGemini.ts:212](https://github.com/nshiab/journalism-ai/blob/v3.0.7/src/ai/askGemini.ts#L212)
 
 Interacts with Google's Gemini models to perform a wide range of tasks,
 from answering questions to analyzing multimedia content.
@@ -70,8 +70,10 @@ call, including cache hits, and its output is never cached. Keep it lightweight
 and optimize heavier processing, especially for large workloads.
 Set `cache: false` to disable caching.
 
-**File handling**: pass files via `files: [{ path, type }]`. Local paths and
-`gs://` GCS URLs are both supported for images, audio, video, PDF, and text.
+**File handling**: pass files via `files: [{ path, type }]`. Attach local files,
+`gs://` Cloud Storage URIs, or publicly accessible HTTP(S) URLs. Use
+`type: "video"` for YouTube URLs. For YouTube URLs and other video files,
+you can set `videoMetadata` with `startOffset`, `endOffset`, and `fps`.
 
 **Web Search Grounding**: set `webSearch: true` to let the model search the
 web in real time (extra API cost).
@@ -111,13 +113,13 @@ Cache the model response before user processing, not the callback output. Defaul
 
 `object`[]
 
-Files to send alongside the prompt, in order. Each entry has a `path` (local path or `gs://` URL) and a `type` (`"image"`, `"video"`, `"audio"`, `"pdf"`, or `"text"`). All files are appended as separate content parts after the prompt.
+Files to send alongside the prompt, in order. Each entry has a `path` (local path, `gs://` URI, or HTTP(S) URL) and a `type` (`"image"`, `"video"`, `"audio"`, `"pdf"`, or `"text"`). For YouTube URLs and other video files, you can set `videoMetadata` with `startOffset`, `endOffset`, and `fps`. All files are appended as separate content parts after the prompt.
 
 ###### geminiParameters?
 
 `Partial`\<`GenerateContentParameters`\>
 
-Extra params merged into `generateContent`.
+Extra params merged into `generateContent` and included in the cache key. Requests with a custom fetch implementation or callable tools bypass the cache.
 
 ###### location?
 
@@ -247,6 +249,19 @@ const result = await askGemini("Summarize this document.", {
   project: "my-gcp-project",
   location: "us-central1",
 });
+```
+
+```ts
+// Analyze the first five seconds of a public YouTube video.
+// At 0.5 fps, Gemini samples one frame every two seconds.
+const result = await askGemini("Describe what happens in this clip.", {
+  files: [{
+    path: "https://www.youtube.com/watch?v=0cBh_LwbkfE",
+    type: "video",
+    videoMetadata: { startOffset: "0s", endOffset: "5s", fps: 0.5 },
+  }],
+});
+console.log(result.response);
 ```
 
 ```ts

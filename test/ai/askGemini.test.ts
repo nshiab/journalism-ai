@@ -1,12 +1,13 @@
-import { test, describe } from "vite-plus/test";
+import { test, describe, expect, vi } from "vite-plus/test";
 import { readdir } from "node:fs/promises";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deepStrictEqual as assertEquals, rejects } from "node:assert/strict";
 import askGemini from "../../src/ai/askGemini.ts";
-import { existsSync, rmSync } from "node:fs";
+import { existsSync, rmSync, writeFileSync } from "node:fs";
 import * as z from "zod";
+import { ThinkingLevel } from "@google/genai";
 
 function inTemporaryDirectory(run: () => Promise<void>): Promise<void> {
   const originalDirectory = process.cwd();
@@ -72,6 +73,191 @@ test("caches Gemini responses by default and supports opting out", async () => {
       globalThis.fetch = originalFetch;
     }
   });
+});
+
+test("forwards remote files and per-video metadata and preserves it on cache hits", async () => {
+  await inTemporaryDirectory(async () => {
+    const requestBodies: unknown[] = [];
+    const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const body: unknown = await new Request(input, init).json();
+      requestBodies.push(body);
+      return Response.json({ candidates: [{ content: { parts: [{ text: "description" }] } }] });
+    });
+
+    try {
+      writeFileSync("clip.mp4", "video bytes");
+      writeFileSync("note.txt", "local note");
+      const youtube = "https://www.youtube.com/watch?v=0cBh_LwbkfE";
+      const pdf = "https://example.com/report.pdf?download=1";
+      const remoteText = "http://example.com/note.txt";
+      const cloudVideo = "gs://example-bucket/clip.mp4";
+      const videoMetadata = { startOffset: "0s", endOffset: "5s", fps: 0.5 };
+      const options = {
+        apiKey: "test-key",
+        model: "test-model",
+        files: [
+          { path: youtube, type: "video", videoMetadata },
+          { path: pdf, type: "pdf" },
+          { path: remoteText, type: "text" },
+          { path: cloudVideo, type: "video", videoMetadata: { endOffset: "10s" } },
+          { path: "clip.mp4", type: "video", videoMetadata: { fps: 2 } },
+          { path: "note.txt", type: "text" },
+        ],
+      } satisfies NonNullable<Parameters<typeof askGemini>[1]>;
+
+      const first = await askGemini("Describe the files.", options);
+      const cached = await askGemini("Describe the files.", options);
+
+      assertEquals(first.fromCache, false);
+      assertEquals(cached.fromCache, true);
+      assertEquals(cached.files, options.files);
+      expect(requestBodies).toHaveLength(1);
+      expect(requestBodies[0]).toMatchObject({
+        contents: [
+          {
+            parts: [
+              { text: "Describe the files." },
+              { fileData: { fileUri: youtube, mimeType: "video/mp4" }, videoMetadata },
+              { fileData: { fileUri: pdf, mimeType: "application/pdf" } },
+              { fileData: { fileUri: remoteText, mimeType: "text/plain" } },
+              {
+                fileData: { fileUri: cloudVideo, mimeType: "video/mp4" },
+                videoMetadata: { endOffset: "10s" },
+              },
+              {
+                inlineData: {
+                  data: Buffer.from("video bytes").toString("base64"),
+                  mimeType: "video/mp4",
+                },
+                videoMetadata: { fps: 2 },
+              },
+              { text: "local note" },
+            ],
+          },
+        ],
+      });
+    } finally {
+      fetch.mockRestore();
+    }
+  });
+});
+
+test("uses distinct cache entries for different geminiParameters overrides", async () => {
+  await inTemporaryDirectory(async () => {
+    let requests = 0;
+    const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(() => {
+      requests++;
+      return Promise.resolve(
+        Response.json({
+          candidates: [{ content: { parts: [{ text: `response-${requests}` }] } }],
+        }),
+      );
+    });
+
+    try {
+      const options = { apiKey: "test-key", model: "test-model" };
+      const prompt = "A cacheable prompt";
+      const defaults = await askGemini(prompt, options);
+      const warmerOptions = { ...options, geminiParameters: { config: { temperature: 0.5 } } };
+      const warmer = await askGemini(prompt, warmerOptions);
+      const hottest = await askGemini(prompt, {
+        ...options,
+        geminiParameters: { config: { temperature: 1 } },
+      });
+      const cached = await askGemini(prompt, warmerOptions);
+      const emptyOverride = await askGemini(prompt, { ...options, geminiParameters: {} });
+      const removedConfig = await askGemini(prompt, {
+        ...options,
+        geminiParameters: { config: undefined },
+      });
+
+      assertEquals(defaults.response, "response-1");
+      assertEquals(warmer.response, "response-2");
+      assertEquals(hottest.response, "response-3");
+      assertEquals(cached.fromCache, true);
+      assertEquals(cached.response, warmer.response);
+      assertEquals(emptyOverride.response, "response-4");
+      assertEquals(removedConfig.response, "response-5");
+      assertEquals(requests, 5);
+    } finally {
+      fetch.mockRestore();
+    }
+  });
+});
+
+test("bypasses the Gemini cache for custom fetch implementations and callable tools", async () => {
+  await inTemporaryDirectory(async () => {
+    const providerResponse = (text: string): Promise<Response> =>
+      Promise.resolve(Response.json({ candidates: [{ content: { parts: [{ text }] } }] }));
+    const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(() => providerResponse("tool"));
+
+    try {
+      const options = { apiKey: "test-key", model: "test-model" };
+      const prompt = "A prompt with executable overrides";
+      const first = await askGemini(prompt, {
+        ...options,
+        geminiParameters: { config: { httpOptions: { fetch: () => providerResponse("first") } } },
+      });
+      const second = await askGemini(prompt, {
+        ...options,
+        geminiParameters: { config: { httpOptions: { fetch: () => providerResponse("second") } } },
+      });
+      const callableTool = {
+        tool: () => Promise.resolve({ functionDeclarations: [{ name: "lookup" }] }),
+        callTool: () => Promise.resolve([]),
+      };
+      const cyclicTool = Object.assign(callableTool, { state: callableTool });
+      const withTool = await askGemini(prompt, {
+        ...options,
+        geminiParameters: { config: { tools: [cyclicTool] } },
+      });
+
+      assertEquals(first.response, "first");
+      assertEquals(second.response, "second");
+      assertEquals(withTool.response, "tool");
+      assertEquals(existsSync(".journalism-cache"), false);
+    } finally {
+      fetch.mockRestore();
+    }
+  });
+});
+
+test.skipIf(
+  process.env.CI === "true" ||
+    !process.env.AI_PROJECT ||
+    !process.env.AI_LOCATION ||
+    !process.env.AI_MODEL,
+)("analyzes a clipped YouTube video on Vertex AI", async () => {
+  const schema = z.object({ description: z.string().trim().min(1) });
+  const schemaJson = z.toJSONSchema(schema);
+  const result = await askGemini(
+    "Describe one visible detail from this video in a short sentence.",
+    {
+      cache: false,
+      files: [
+        {
+          path: "https://www.youtube.com/watch?v=0cBh_LwbkfE",
+          type: "video",
+          videoMetadata: { startOffset: "0s", endOffset: "5s", fps: 0.5 },
+        },
+      ],
+      schemaJson,
+      processResponse: (response) => schema.parse(response),
+      geminiParameters: {
+        config: {
+          responseMimeType: "application/json",
+          responseJsonSchema: schemaJson,
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          maxOutputTokens: 1024,
+          httpOptions: { retryOptions: { attempts: 1 } },
+        },
+      },
+    },
+  );
+  expect(result.response.description).not.toHaveLength(0);
+  console.log(
+    `YouTube smoke test used ${result.totalTokens} tokens. ${result.response.description}`,
+  );
 });
 
 const aiKey = process.env.AI_KEY || (process.env.AI_PROJECT && process.env.AI_LOCATION);
