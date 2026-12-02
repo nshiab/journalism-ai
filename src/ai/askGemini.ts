@@ -22,26 +22,9 @@ export type GeminiFile = NonNullable<AskGeminiOptions["files"]>[number];
 /** The detailed response shape returned by {@link askGemini}.
  * @inline
  */
-export type GeminiDetailedResponse<TResponse = unknown> = {
-  response: TResponse;
-  fromCache: boolean;
-  prompt: string;
-  systemPrompt: string | null;
-  webSearch: boolean;
-  thinkingLevel: "minimal" | "low" | "medium" | "high" | null;
-  safetyEnabled: boolean;
-  files: GeminiFile[];
-  promptTokenCount: number;
-  outputTokenCount: number;
-  totalTokens: number;
-  /** Tokens per second; cached zero-duration rates are null after JSON serialization. */
-  tokensPerSecond: number | null;
-  estimatedCost: number | null;
-  durationMs: number;
-  model: string;
-  thoughts: string | null;
-  thoughtsTokenCount: number;
-};
+export type GeminiDetailedResponse<TResponse = unknown> = Awaited<
+  ReturnType<typeof askGemini<TResponse>>
+>;
 
 /** Configuration accepted by {@link askGemini}.
  * @inline
@@ -214,7 +197,34 @@ export default function askGemini<TResponse = unknown>(
     safetyEnabled?: boolean;
     geminiParameters?: Partial<GenerateContentParameters>;
   },
-): Promise<GeminiDetailedResponse<TResponse>>;
+): Promise<{
+  response: TResponse;
+  fromCache: boolean;
+  prompt: string;
+  systemPrompt: string | null;
+  webSearch: boolean;
+  thinkingLevel: "minimal" | "low" | "medium" | "high" | null;
+  safetyEnabled: boolean;
+  files: {
+    path: string;
+    type: "image" | "video" | "audio" | "pdf" | "text";
+    videoMetadata?: {
+      startOffset?: string;
+      endOffset?: string;
+      fps?: number;
+    };
+  }[];
+  promptTokenCount: number;
+  outputTokenCount: number;
+  totalTokens: number;
+  /** Tokens per second; cached zero-duration rates are null after JSON serialization. */
+  tokensPerSecond: number | null;
+  estimatedCost: number | null;
+  durationMs: number;
+  model: string;
+  thoughts: string | null;
+  thoughtsTokenCount: number;
+}>;
 export default async function askGemini(
   prompt: string,
   options: AskGeminiOptions = {},
