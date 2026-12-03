@@ -27,13 +27,13 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function mockGemini(payload: unknown = geminiPayload) {
+function mockGemini(payload: unknown = geminiPayload, status = 200) {
   const requests: unknown[] = [];
   vi.stubGlobal("fetch", (_input: unknown, init?: RequestInit) => {
     if (typeof init?.body !== "string") throw new Error("Expected JSON provider request");
     const body: unknown = JSON.parse(init.body);
     requests.push(body);
-    return Promise.resolve(Response.json(payload));
+    return Promise.resolve(Response.json(payload, { status }));
   });
   return requests;
 }
@@ -56,6 +56,37 @@ function fakeOllama(content: string, requests: unknown[]) {
   });
 }
 
+test("Gemini defaults to low thinking for Hydrogen and caches the selected level", async () => {
+  const requests = mockGemini();
+  const options = { ...geminiOptions, model: "gemini-4-hydrogen", cache: true };
+  const result = await askGemini("hydrogen default", options);
+  const cached = await askGemini("hydrogen default", options);
+
+  expect(result.thinkingLevel).toBe("low");
+  expect(cached).toMatchObject({ thinkingLevel: "low", fromCache: true });
+  expect(requests).toHaveLength(1);
+  expect(requests[0]).toMatchObject({
+    generationConfig: { thinkingConfig: { thinkingLevel: "LOW", includeThoughts: false } },
+  });
+  expect(requests[0]).not.toHaveProperty("generationConfig.thinkingConfig.thinkingBudget");
+});
+
+test.each([0, -1, 1024])(
+  "Gemini sends an explicit thinking budget of %i",
+  async (thinkingBudget) => {
+    const requests = mockGemini();
+    const result = await askGemini("question", { ...geminiOptions, thinkingBudget });
+
+    expect(result.thinkingLevel).toBeNull();
+    expect(requests[0]).toMatchObject({
+      generationConfig: {
+        thinkingConfig: { thinkingBudget, includeThoughts: thinkingBudget !== 0 },
+      },
+    });
+    expect(requests[0]).not.toHaveProperty("generationConfig.thinkingConfig.thinkingLevel");
+  },
+);
+
 test("Vertex Gemini forwards request controls and retains token, thought, and cost accounting", async () => {
   const requests = mockGemini();
   const schemaJson = z.toJSONSchema(z.object({ value: z.number() }));
@@ -65,6 +96,7 @@ test("Vertex Gemini forwards request controls and retains token, thought, and co
     systemPrompt: "system",
     schemaJson,
     thinkingLevel: "high",
+    thinkingBudget: 0,
     safetyEnabled: false,
     temperature: 0.4,
     webSearch: true,
@@ -97,13 +129,14 @@ test("Vertex Gemini forwards request controls and retains token, thought, and co
     },
     tools: [{ googleSearch: {} }],
   });
+  expect(requests[0]).not.toHaveProperty("generationConfig.thinkingConfig.thinkingBudget");
 });
 
 test("Gemini appends local and GCS files in input order and merges SDK overrides", async () => {
   const requests = mockGemini();
   writeFileSync("article.txt", "local article");
   writeFileSync("photo.jpg", "image bytes");
-  await askGemini("question", {
+  const result = await askGemini("question", {
     ...geminiOptions,
     files: [
       { path: "article.txt", type: "text" },
@@ -132,20 +165,20 @@ test("Gemini appends local and GCS files in input order and merges SDK overrides
     ],
     generationConfig: { temperature: 0.7, maxOutputTokens: 123 },
   });
+  expect(requests[0]).not.toHaveProperty("generationConfig.thinkingConfig");
+  expect(result.thinkingLevel).toBeNull();
 });
 
 test("Gemini propagates provider errors without caching a failed request", async () => {
-  vi.stubGlobal("fetch", () =>
-    Promise.resolve(
-      Response.json(
-        { error: { code: 400, message: "invalid provider request", status: "INVALID_ARGUMENT" } },
-        { status: 400 },
-      ),
-    ),
+  const requests = mockGemini(
+    { error: { code: 400, message: "thinking level is unsupported", status: "INVALID_ARGUMENT" } },
+    400,
   );
   await expect(askGemini("failed", { ...geminiOptions, cache: true })).rejects.toThrow(
-    "invalid provider request",
+    "thinking level is unsupported",
   );
+  expect(requests).toHaveLength(1);
+  expect(requests[0]).toHaveProperty("generationConfig.thinkingConfig.thinkingLevel", "LOW");
 });
 
 test("Gemini cached responses retain null rates and raw data for changed async processors", async () => {

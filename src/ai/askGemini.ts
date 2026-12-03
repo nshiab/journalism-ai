@@ -58,6 +58,10 @@ export type AskGeminiOptions<ResponseValue = unknown> = NonNullable<
  * supported models, including for reasoning tokens. Those rates apply to the
  * estimate during promotions. Cached responses retain their original estimate.
  *
+ * Thinking defaults to `"low"` when neither thinking option is supplied.
+ * If the call fails with a thinking configuration error, pass a supported
+ * `thinkingLevel` or `thinkingBudget` for your model.
+ *
  * Safety filters are on by default (`true`) but off when using Vertex AI
  * (`false`); override with `safetyEnabled`.
  *
@@ -151,8 +155,8 @@ export type AskGeminiOptions<ResponseValue = unknown> = NonNullable<
  * @param options.webSearch - Enable web search grounding (extra cost).
  * @param options.files - Files to send alongside the prompt, in order. Each entry has a `path` (local path, `gs://` URI, or HTTP(S) URL) and a `type` (`"image"`, `"video"`, `"audio"`, `"pdf"`, or `"text"`). For YouTube URLs and other video files, you can set `videoMetadata` with `startOffset`, `endOffset`, and `fps`. All files are appended as separate content parts after the prompt.
  * @param options.schemaJson - Zod JSON schema for structured output.
- * @param options.thinkingBudget - Reasoning token budget. Use `0` to disable thinking, `-1` for a dynamic budget, or a positive number for a fixed budget. Ignored when `thinkingLevel` is provided.
- * @param options.thinkingLevel - Thinking level: "minimal" | "low" | "medium" | "high".
+ * @param options.thinkingBudget - Reasoning token budget for models that accept budgets. Use `0` to disable thinking where supported, `-1` for a dynamic budget, or a positive number for a fixed budget. An explicit `thinkingLevel` takes precedence.
+ * @param options.thinkingLevel - Use `"minimal"`, `"low"`, `"medium"`, or `"high"` as supported by the model. Defaults to `"low"` when no budget is supplied. Set a level explicitly to request thought summaries.
  * @param options.temperature - Sampling temperature sent to Gemini.
  * @param options.safetyEnabled - Override safety filter defaults; this library requires `true` with API-key authentication.
  * @param options.geminiParameters - Extra params merged into `generateContent` and included in the cache key. Requests with a custom fetch implementation or callable tools bypass the cache.
@@ -246,12 +250,18 @@ export default async function askGemini(
     throw new Error("Use safetyEnabled: true with Gemini API-key authentication.");
   }
 
+  const thinkingLevel =
+    options.thinkingLevel ?? (options.thinkingBudget === undefined ? "low" : null);
+  const overrides = options.geminiParameters;
   const detailedData: GeminiDetailedResponse<unknown> = {
     response: undefined,
     prompt: prompt,
     systemPrompt: options.systemPrompt ?? null,
     webSearch: options.webSearch ?? false,
-    thinkingLevel: options.thinkingLevel ?? null,
+    thinkingLevel:
+      overrides && Object.hasOwn(overrides, "config")
+        ? (options.thinkingLevel ?? null)
+        : thinkingLevel,
     safetyEnabled,
     files: [],
     fromCache: false,
@@ -329,7 +339,6 @@ export default async function askGemini(
   detailedData.prompt = prompt;
   detailedData.systemPrompt = options.systemPrompt ?? null;
   detailedData.webSearch = options.webSearch ?? false;
-  detailedData.thinkingLevel = options.thinkingLevel ?? null;
   detailedData.files = options.files ?? [];
 
   detailedData.safetyEnabled = safetyEnabled;
@@ -361,7 +370,6 @@ export default async function askGemini(
       : undefined;
 
   const webSearch = options.webSearch ?? false;
-  const thinkingLevel = options.thinkingLevel ?? null;
 
   const params = {
     model,
@@ -379,10 +387,10 @@ export default async function askGemini(
               medium: ThinkingLevel.MEDIUM,
               high: ThinkingLevel.HIGH,
             }[thinkingLevel],
-            includeThoughts: true,
+            includeThoughts: options.thinkingLevel !== undefined,
           }
         : {
-            thinkingBudget: options.thinkingBudget ?? 0,
+            thinkingBudget: options.thinkingBudget,
             includeThoughts: (options.thinkingBudget ?? 0) !== 0,
           },
       temperature: options.temperature ?? 0,
@@ -391,7 +399,6 @@ export default async function askGemini(
   };
 
   // Cache check
-  const overrides = options.geminiParameters;
   const hasExecutableOverrides =
     overrides?.config?.httpOptions?.fetch !== undefined ||
     overrides?.config?.tools?.some((tool) => "callTool" in tool);

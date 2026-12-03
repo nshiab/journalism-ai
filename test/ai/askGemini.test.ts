@@ -318,7 +318,7 @@ describe.skipIf(process.env.CI === "true" || !aiKey || !process.env.AI_MODEL)("l
   test("should use a simple prompt", async () => {
     const result = await askGemini("What is the capital of France?");
     console.log(result);
-    assertEquals(result.thinkingLevel, null);
+    assertEquals(result.thinkingLevel, "low");
     assertEquals(result.safetyEnabled, false);
     assertEquals(true, true);
   });
@@ -482,15 +482,15 @@ describe.skipIf(process.env.CI === "true" || !aiKey || !process.env.AI_MODEL)("l
   });
 
   test("should not use cached response when thinking level changes", async () => {
-    const withoutThinking = await askGemini("Find 12 * 13. Return just the number.", {
+    const withDefaultThinking = await askGemini("Find 12 * 13. Return just the number.", {
       cache: true,
     });
     const withThinking = await askGemini("Find 12 * 13. Return just the number.", {
       thinkingLevel: "medium",
       cache: true,
     });
-    console.log({ withoutThinking, withThinking });
-    assertEquals(withoutThinking.thinkingLevel, null);
+    console.log({ withDefaultThinking, withThinking });
+    assertEquals(withDefaultThinking.thinkingLevel, "low");
     assertEquals(withThinking.thinkingLevel, "medium");
     assertEquals(withThinking.fromCache, false);
   });

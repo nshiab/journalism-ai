@@ -56,7 +56,7 @@ for development commands.
 
 > **askGemini**\<`ResponseValue`\>(`prompt`, `options?`): `Promise`\<\{ `durationMs`: `number`; `estimatedCost`: `number` \| `null`; `files`: `object`[]; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number`; `prompt`: `string`; `promptTokenCount`: `number`; `response`: `ResponseValue`; `safetyEnabled`: `boolean`; `systemPrompt`: `string` \| `null`; `thinkingLevel`: `"minimal"` \| `"low"` \| `"medium"` \| `"high"` \| `null`; `thoughts`: `string` \| `null`; `thoughtsTokenCount`: `number`; `tokensPerSecond`: `number` \| `null`; `totalTokens`: `number`; `webSearch`: `boolean`; \}\>
 
-Defined in: [askGemini.ts:163](https://github.com/nshiab/journalism-ai/blob/v3.0.8/src/ai/askGemini.ts#L163)
+Defined in: [askGemini.ts:167](https://github.com/nshiab/journalism-ai/blob/v3.0.8/src/ai/askGemini.ts#L167)
 
 Interacts with Google's Gemini models to perform a wide range of tasks,
 from answering questions to analyzing multimedia content.
@@ -81,6 +81,10 @@ web in real time (extra API cost).
 **Cost estimates**: `estimatedCost` uses regular global USD list rates for
 supported models, including for reasoning tokens. Those rates apply to the
 estimate during promotions. Cached responses retain their original estimate.
+
+Thinking defaults to `"low"` when neither thinking option is supplied.
+If the call fails with a thinking configuration error, pass a supported
+`thinkingLevel` or `thinkingBudget` for your model.
 
 Safety filters are on by default (`true`) but off when using Vertex AI
 (`false`); override with `safetyEnabled`.
@@ -179,13 +183,13 @@ Sampling temperature sent to Gemini.
 
 `number`
 
-Reasoning token budget. Use `0` to disable thinking, `-1` for a dynamic budget, or a positive number for a fixed budget. Ignored when `thinkingLevel` is provided.
+Reasoning token budget for models that accept budgets. Use `0` to disable thinking where supported, `-1` for a dynamic budget, or a positive number for a fixed budget. An explicit `thinkingLevel` takes precedence.
 
 ###### thinkingLevel?
 
 `"minimal"` \| `"low"` \| `"medium"` \| `"high"`
 
-Thinking level: "minimal" | "low" | "medium" | "high".
+Use `"minimal"`, `"low"`, `"medium"`, or `"high"` as supported by the model. Defaults to `"low"` when no budget is supplied. Set a level explicitly to request thought summaries.
 
 ###### vertex?
 
