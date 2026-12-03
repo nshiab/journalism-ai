@@ -287,7 +287,7 @@ console.log(`${result.totalTokens} tokens, $${result.estimatedCost}`);
 
 > **askGeminiPool**\<`TResponse`\>(`requests`, `poolSize`, `poolOptions?`): `Promise`\<\{ `errors`: `object`[]; `results`: `object`[]; \}\>
 
-Defined in: [askGeminiPool.ts:165](https://github.com/nshiab/journalism-ai/blob/v3.0.8/src/ai/askGeminiPool.ts#L165)
+Defined in: [askGeminiPool.ts:170](https://github.com/nshiab/journalism-ai/blob/v3.0.8/src/ai/askGeminiPool.ts#L170)
 
 Processes multiple Gemini requests concurrently using a pool of workers. This function wraps [askGemini](#askgemini) and manages parallel execution, retries, progress logging, and error handling for batch operations.
 
@@ -298,6 +298,11 @@ cached in `.journalism-cache` by default. `processResponse` reruns on every
 call, including cache hits, and its output is never cached. Keep it lightweight
 and optimize heavier processing, especially for large workloads.
 Set `options.cache: false` on each request to disable its cache.
+
+**Thinking** defaults to `"low"` for each request. To override it, set a
+supported `thinkingLevel` or `thinkingBudget` in that request's `options`.
+A rejected setting follows the pool's retry policy. If the request ultimately
+fails, its error appears in `errors`.
 
 #### Type Parameters
 
