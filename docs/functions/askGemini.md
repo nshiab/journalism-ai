@@ -30,9 +30,9 @@ you can set `videoMetadata` with `startOffset`, `endOffset`, and `fps`.
 **Web Search Grounding**: set `webSearch: true` to let the model search the
 web in real time (extra API cost).
 
-**Cost estimates**: `estimatedCost` uses standard global USD token rates for
-supported models, including reasoning tokens. It excludes grounding fees
-and discounts. Cached responses retain their original estimate.
+**Cost estimates**: `estimatedCost` uses regular global USD list rates for
+supported models, including for reasoning tokens. Those rates apply to the
+estimate during promotions. Cached responses retain their original estimate.
 
 Safety filters are on by default (`true`) but off when using Vertex AI
 (`false`); override with `safetyEnabled`.

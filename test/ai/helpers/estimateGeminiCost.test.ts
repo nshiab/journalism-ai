@@ -41,29 +41,16 @@ test.each([
   { model: "gemini-4-argon", input: 4, output: 20 },
   { model: "gemini-4-argon-cyber-permissive", input: 4, output: 20 },
   { model: "gemini-3.8-flash-cyber", input: 1.5, output: 7.5 },
+  { model: "gemini-3.8-flash", input: 1.5, output: 7.5 },
+  { model: "gemini-3.7-flash", input: 1.5, output: 7.5 },
+  { model: "gemini-3.6-flash", input: 1.5, output: 7.5 },
   { model: "gemini-3.5-transcribe", input: 2, output: 12 },
+  { model: "gemini-2.5-pro", input: 1.5, output: 7.5 },
   { model: "gemini-2.5-flash", input: 0.3, output: 2.5 },
-])("uses published input and output rates for $model", ({ model, input, output }) => {
+  { model: "gemini-robotics-er-2-preview", input: 2, output: 10 },
+])("uses regular list rates for $model", ({ model, input, output }) => {
   assertEquals(estimateGeminiCost(model, 1_000_000, 0, 0, false), input);
   assertEquals(estimateGeminiCost(model, 0, 500_000, 500_000, false), output);
-});
-
-test.each([
-  { model: "gemini-3.8-flash", introductoryCost: 4.5, standardCost: 9 },
-  { model: "gemini-3.7-flash", introductoryCost: 4.5, standardCost: 9 },
-  { model: "gemini-3.6-flash", introductoryCost: 4.5, standardCost: 9 },
-  { model: "gemini-2.5-pro", introductoryCost: 4.5, standardCost: 9 },
-  { model: "gemini-robotics-er-2-preview", introductoryCost: 6, standardCost: 12 },
-])("$model switches to the January 2027 rate", ({ model, introductoryCost, standardCost }) => {
-  const rateChange = Date.UTC(2027, 0, 1);
-  assertEquals(
-    estimateGeminiCost(model, 1_000_000, 500_000, 500_000, true, rateChange - 1),
-    introductoryCost,
-  );
-  assertEquals(
-    estimateGeminiCost(model, 1_000_000, 500_000, 500_000, true, rateChange),
-    standardCost,
-  );
 });
 
 test("uses Pro context tiers for the custom tools variant", () => {
