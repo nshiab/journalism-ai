@@ -113,7 +113,7 @@ describe.skipIf(process.env.CI === "true" || !aiKey || !process.env.AI_MODEL)("l
     assertEquals(errors.length, 0);
     assertEquals(results.length, 3);
     assertEquals(results[0].result.webSearch, false);
-    assertEquals(results[0].result.thinkingLevel, null);
+    assertEquals(results[0].result.thinkingLevel, "low");
     assertEquals(results[0].result.safetyEnabled, false);
   });
   test("should use request ids", async () => {

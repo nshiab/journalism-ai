@@ -9,6 +9,33 @@ import { existsSync, rmSync, writeFileSync } from "node:fs";
 import * as z from "zod";
 import { ThinkingLevel } from "@google/genai";
 
+test("reports a Gemini 4 Hydrogen estimate including reasoning tokens", async () => {
+  const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    Response.json({
+      candidates: [{ content: { parts: [{ text: "response" }] } }],
+      usageMetadata: {
+        promptTokenCount: 20_000,
+        candidatesTokenCount: 5_000,
+        thoughtsTokenCount: 3_000,
+        totalTokenCount: 28_000,
+      },
+    }),
+  );
+
+  try {
+    const result = await askGemini("Summarize these notes.", {
+      apiKey: "test-key",
+      model: "gemini-4-hydrogen",
+      thinkingLevel: "low",
+      cache: false,
+    });
+
+    expect(result.estimatedCost).toBeCloseTo(0.09);
+  } finally {
+    fetch.mockRestore();
+  }
+});
+
 function inTemporaryDirectory(run: () => Promise<void>): Promise<void> {
   const originalDirectory = process.cwd();
   const temporaryDirectory = mkdtempSync(join(tmpdir(), "journalism-ai-"));
@@ -291,7 +318,7 @@ describe.skipIf(process.env.CI === "true" || !aiKey || !process.env.AI_MODEL)("l
   test("should use a simple prompt", async () => {
     const result = await askGemini("What is the capital of France?");
     console.log(result);
-    assertEquals(result.thinkingLevel, null);
+    assertEquals(result.thinkingLevel, "low");
     assertEquals(result.safetyEnabled, false);
     assertEquals(true, true);
   });
@@ -455,15 +482,15 @@ describe.skipIf(process.env.CI === "true" || !aiKey || !process.env.AI_MODEL)("l
   });
 
   test("should not use cached response when thinking level changes", async () => {
-    const withoutThinking = await askGemini("Find 12 * 13. Return just the number.", {
+    const withDefaultThinking = await askGemini("Find 12 * 13. Return just the number.", {
       cache: true,
     });
     const withThinking = await askGemini("Find 12 * 13. Return just the number.", {
       thinkingLevel: "medium",
       cache: true,
     });
-    console.log({ withoutThinking, withThinking });
-    assertEquals(withoutThinking.thinkingLevel, null);
+    console.log({ withDefaultThinking, withThinking });
+    assertEquals(withDefaultThinking.thinkingLevel, "low");
     assertEquals(withThinking.thinkingLevel, "medium");
     assertEquals(withThinking.fromCache, false);
   });

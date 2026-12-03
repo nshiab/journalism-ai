@@ -31,3 +31,36 @@ test("estimates known model tiers, audio input, reasoning output, and unknown mo
   assertEquals(estimateGeminiCost("gemini-3-flash-preview", 1000000, 1000000, 0, true), 4);
   assertEquals(estimateGeminiCost("unknown", 1, 2, 3, false), null);
 });
+
+test.each([
+  { model: "gemini-4-carbon", input: 4, output: 20 },
+  { model: "gemini-4-carbon-cyber-permissive", input: 4, output: 20 },
+  { model: "gemini-4-neon", input: 3, output: 15 },
+  { model: "gemini-4-neon-cyber-permissive", input: 3, output: 15 },
+  { model: "gemini-4-hydrogen", input: 1.5, output: 7.5 },
+  { model: "gemini-4-argon", input: 4, output: 20 },
+  { model: "gemini-4-argon-cyber-permissive", input: 4, output: 20 },
+  { model: "gemini-3.8-flash-cyber", input: 1.5, output: 7.5 },
+  { model: "gemini-3.8-flash", input: 1.5, output: 7.5 },
+  { model: "gemini-3.7-flash", input: 1.5, output: 7.5 },
+  { model: "gemini-3.6-flash", input: 1.5, output: 7.5 },
+  { model: "gemini-3.5-transcribe", input: 2, output: 12 },
+  { model: "gemini-2.5-pro", input: 1.5, output: 7.5 },
+  { model: "gemini-2.5-flash", input: 0.3, output: 2.5 },
+  { model: "gemini-robotics-er-2-preview", input: 2, output: 10 },
+])("uses regular list rates for $model", ({ model, input, output }) => {
+  assertEquals(estimateGeminiCost(model, 1_000_000, 0, 0, false), input);
+  assertEquals(estimateGeminiCost(model, 0, 500_000, 500_000, false), output);
+});
+
+test("uses Pro context tiers for the custom tools variant", () => {
+  const model = "gemini-3.1-pro-preview-customtools";
+  assertEquals(estimateGeminiCost(model, 200_000, 1_000_000, 0, false), 12.4);
+  assertEquals(estimateGeminiCost(model, 200_001, 1_000_000, 0, false), 18.800004);
+});
+
+test("uses the separate audio input rate for Gemini 2.5 Flash-Lite", () => {
+  assertEquals(estimateGeminiCost("gemini-2.5-flash-lite", 1_000_000, 0, 0, false), 0.1);
+  assertEquals(estimateGeminiCost("gemini-2.5-flash-lite", 1_000_000, 0, 0, true), 0.3);
+  assertEquals(estimateGeminiCost("gemini-2.5-flash-lite", 0, 1_000_000, 0, false), 0.4);
+});

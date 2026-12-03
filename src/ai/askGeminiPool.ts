@@ -57,6 +57,11 @@ type AskGeminiExecutor<TResponse> = (
  * and optimize heavier processing, especially for large workloads.
  * Set `options.cache: false` on each request to disable its cache.
  *
+ * **Thinking** defaults to `"low"` for each request. To override it, set a
+ * supported `thinkingLevel` or `thinkingBudget` in that request's `options`.
+ * A rejected setting follows the pool's retry policy. If the request ultimately
+ * fails, its error appears in `errors`.
+ *
  * @example
  * ```ts
  * // Basic usage: Process a batch of prompts with a pool of 5 concurrent workers.

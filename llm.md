@@ -56,7 +56,7 @@ for development commands.
 
 > **askGemini**\<`ResponseValue`\>(`prompt`, `options?`): `Promise`\<\{ `durationMs`: `number`; `estimatedCost`: `number` \| `null`; `files`: `object`[]; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number`; `prompt`: `string`; `promptTokenCount`: `number`; `response`: `ResponseValue`; `safetyEnabled`: `boolean`; `systemPrompt`: `string` \| `null`; `thinkingLevel`: `"minimal"` \| `"low"` \| `"medium"` \| `"high"` \| `null`; `thoughts`: `string` \| `null`; `thoughtsTokenCount`: `number`; `tokensPerSecond`: `number` \| `null`; `totalTokens`: `number`; `webSearch`: `boolean`; \}\>
 
-Defined in: [askGemini.ts:159](https://github.com/nshiab/journalism-ai/blob/v3.0.8/src/ai/askGemini.ts#L159)
+Defined in: [askGemini.ts:167](https://github.com/nshiab/journalism-ai/blob/v3.0.8/src/ai/askGemini.ts#L167)
 
 Interacts with Google's Gemini models to perform a wide range of tasks,
 from answering questions to analyzing multimedia content.
@@ -77,6 +77,14 @@ you can set `videoMetadata` with `startOffset`, `endOffset`, and `fps`.
 
 **Web Search Grounding**: set `webSearch: true` to let the model search the
 web in real time (extra API cost).
+
+**Cost estimates**: `estimatedCost` uses regular global USD list rates for
+supported models, including for reasoning tokens. Those rates apply to the
+estimate during promotions. Cached responses retain their original estimate.
+
+Thinking defaults to `"low"` when neither thinking option is supplied.
+If the call fails with a thinking configuration error, pass a supported
+`thinkingLevel` or `thinkingBudget` for your model.
 
 Safety filters are on by default (`true`) but off when using Vertex AI
 (`false`); override with `safetyEnabled`.
@@ -175,13 +183,13 @@ Sampling temperature sent to Gemini.
 
 `number`
 
-Reasoning token budget. Use `0` to disable thinking, `-1` for a dynamic budget, or a positive number for a fixed budget. Ignored when `thinkingLevel` is provided.
+Reasoning token budget for models that accept budgets. Use `0` to disable thinking where supported, `-1` for a dynamic budget, or a positive number for a fixed budget. An explicit `thinkingLevel` takes precedence.
 
 ###### thinkingLevel?
 
 `"minimal"` \| `"low"` \| `"medium"` \| `"high"`
 
-Thinking level: "minimal" | "low" | "medium" | "high".
+Use `"minimal"`, `"low"`, `"medium"`, or `"high"` as supported by the model. Defaults to `"low"` when no budget is supplied. Set a level explicitly to request thought summaries.
 
 ###### vertex?
 
@@ -279,7 +287,7 @@ console.log(`${result.totalTokens} tokens, $${result.estimatedCost}`);
 
 > **askGeminiPool**\<`TResponse`\>(`requests`, `poolSize`, `poolOptions?`): `Promise`\<\{ `errors`: `object`[]; `results`: `object`[]; \}\>
 
-Defined in: [askGeminiPool.ts:165](https://github.com/nshiab/journalism-ai/blob/v3.0.8/src/ai/askGeminiPool.ts#L165)
+Defined in: [askGeminiPool.ts:170](https://github.com/nshiab/journalism-ai/blob/v3.0.8/src/ai/askGeminiPool.ts#L170)
 
 Processes multiple Gemini requests concurrently using a pool of workers. This function wraps [askGemini](#askgemini) and manages parallel execution, retries, progress logging, and error handling for batch operations.
 
@@ -290,6 +298,11 @@ cached in `.journalism-cache` by default. `processResponse` reruns on every
 call, including cache hits, and its output is never cached. Keep it lightweight
 and optimize heavier processing, especially for large workloads.
 Set `options.cache: false` on each request to disable its cache.
+
+**Thinking** defaults to `"low"` for each request. To override it, set a
+supported `thinkingLevel` or `thinkingBudget` in that request's `options`.
+A rejected setting follows the pool's retry policy. If the request ultimately
+fails, its error appears in `errors`.
 
 #### Type Parameters
 
