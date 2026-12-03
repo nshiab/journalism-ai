@@ -9,6 +9,33 @@ import { existsSync, rmSync, writeFileSync } from "node:fs";
 import * as z from "zod";
 import { ThinkingLevel } from "@google/genai";
 
+test("reports a Gemini 4 Hydrogen estimate including reasoning tokens", async () => {
+  const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    Response.json({
+      candidates: [{ content: { parts: [{ text: "response" }] } }],
+      usageMetadata: {
+        promptTokenCount: 20_000,
+        candidatesTokenCount: 5_000,
+        thoughtsTokenCount: 3_000,
+        totalTokenCount: 28_000,
+      },
+    }),
+  );
+
+  try {
+    const result = await askGemini("Summarize these notes.", {
+      apiKey: "test-key",
+      model: "gemini-4-hydrogen",
+      thinkingLevel: "low",
+      cache: false,
+    });
+
+    expect(result.estimatedCost).toBeCloseTo(0.09);
+  } finally {
+    fetch.mockRestore();
+  }
+});
+
 function inTemporaryDirectory(run: () => Promise<void>): Promise<void> {
   const originalDirectory = process.cwd();
   const temporaryDirectory = mkdtempSync(join(tmpdir(), "journalism-ai-"));

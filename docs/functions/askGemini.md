@@ -8,7 +8,7 @@
 
 > **askGemini**\<`ResponseValue`\>(`prompt`, `options?`): `Promise`\<\{ `durationMs`: `number`; `estimatedCost`: `number` \| `null`; `files`: `object`[]; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number`; `prompt`: `string`; `promptTokenCount`: `number`; `response`: `ResponseValue`; `safetyEnabled`: `boolean`; `systemPrompt`: `string` \| `null`; `thinkingLevel`: `"minimal"` \| `"low"` \| `"medium"` \| `"high"` \| `null`; `thoughts`: `string` \| `null`; `thoughtsTokenCount`: `number`; `tokensPerSecond`: `number` \| `null`; `totalTokens`: `number`; `webSearch`: `boolean`; \}\>
 
-Defined in: [askGemini.ts:159](https://github.com/nshiab/journalism-ai/blob/v3.0.8/src/ai/askGemini.ts#L159)
+Defined in: [askGemini.ts:163](https://github.com/nshiab/journalism-ai/blob/v3.0.8/src/ai/askGemini.ts#L163)
 
 Interacts with Google's Gemini models to perform a wide range of tasks,
 from answering questions to analyzing multimedia content.
@@ -29,6 +29,10 @@ you can set `videoMetadata` with `startOffset`, `endOffset`, and `fps`.
 
 **Web Search Grounding**: set `webSearch: true` to let the model search the
 web in real time (extra API cost).
+
+**Cost estimates**: `estimatedCost` uses standard global USD token rates for
+supported models, including reasoning tokens. It excludes grounding fees
+and discounts. Cached responses retain their original estimate.
 
 Safety filters are on by default (`true`) but off when using Vertex AI
 (`false`); override with `safetyEnabled`.

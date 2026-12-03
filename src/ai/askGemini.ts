@@ -54,6 +54,10 @@ export type AskGeminiOptions<ResponseValue = unknown> = NonNullable<
  * **Web Search Grounding**: set `webSearch: true` to let the model search the
  * web in real time (extra API cost).
  *
+ * **Cost estimates**: `estimatedCost` uses standard global USD token rates for
+ * supported models, including reasoning tokens. It excludes grounding fees
+ * and discounts. Cached responses retain their original estimate.
+ *
  * Safety filters are on by default (`true`) but off when using Vertex AI
  * (`false`); override with `safetyEnabled`.
  *
@@ -461,6 +465,7 @@ export default async function askGemini(
       outputTokenCount,
       thoughtsTokenCount,
       hasAudio,
+      start,
     );
   }
 
