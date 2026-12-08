@@ -1,45 +1,10 @@
 import askGemini, { type AskGeminiOptions, type GeminiDetailedResponse } from "./askGemini.ts";
 import sleep from "./helpers/sleep.ts";
 
-/** A single request object for {@link askGeminiPool}, wrapping a prompt and its options.
- * @inline
- */
-export type AskGeminiPoolRequest<TResponse = unknown> = {
-  /** Optional identifier retained with the result. */
-  id?: string;
-  /** Primary text input for Gemini. */
-  prompt: string;
-  /** Transform or validate inside the retry loop, including on cache hits. The output is never cached; failures follow the retry policy. */
-  processResponse?: (response: unknown) => TResponse | Promise<TResponse>;
-  /** Provider options, with caching enabled by default. */
-  options?: Omit<AskGeminiOptions<TResponse>, "processResponse">;
-};
-
-/** Configuration for the worker pool.
- * @inline
- */
-export type AskGeminiPoolOptions = {
-  logProgress?: boolean;
-  retry?: number;
-  retryCheck?: (error: unknown) => Promise<boolean> | boolean;
-  minRequestDurationMs?: number;
-};
-
-/** Results and terminal errors returned by {@link askGeminiPool}.
- * @inline
- */
-export type AskGeminiPoolResult<TResponse = unknown> = {
-  results: {
-    index: number;
-    request: AskGeminiPoolRequest<TResponse>;
-    result: GeminiDetailedResponse<TResponse>;
-  }[];
-  errors: {
-    index: number;
-    request: AskGeminiPoolRequest<TResponse>;
-    error: unknown;
-  }[];
-};
+/** @inline */
+type AskGeminiPoolRequest<TResponse> = Parameters<typeof askGeminiPool<TResponse>>[0][number];
+type AskGeminiPoolOptions = NonNullable<Parameters<typeof askGeminiPool>[2]>;
+type AskGeminiPoolResult<TResponse> = Awaited<ReturnType<typeof askGeminiPool<TResponse>>>;
 
 type AskGeminiExecutor<TResponse> = (
   prompt: string,
@@ -168,6 +133,36 @@ type AskGeminiExecutor<TResponse> = (
  * @category AI
  */
 export default function askGeminiPool<TResponse = unknown>(
+  requests: {
+    /** Optional identifier retained with the result. */
+    id?: string;
+    /** Primary text input for Gemini. */
+    prompt: string;
+    /** Transform or validate inside the retry loop, including on cache hits. Callback output is never cached. */
+    processResponse?: (response: unknown) => TResponse | Promise<TResponse>;
+    /** Gemini options for this request. Caching defaults to true. */
+    options?: Omit<AskGeminiOptions<TResponse>, "processResponse">;
+  }[],
+  poolSize: number,
+  poolOptions?: {
+    logProgress?: boolean;
+    retry?: number;
+    retryCheck?: (error: unknown) => Promise<boolean> | boolean;
+    minRequestDurationMs?: number;
+  },
+): Promise<{
+  results: {
+    index: number;
+    request: AskGeminiPoolRequest<TResponse>;
+    result: GeminiDetailedResponse<TResponse>;
+  }[];
+  errors: {
+    index: number;
+    request: AskGeminiPoolRequest<TResponse>;
+    error: unknown;
+  }[];
+}>;
+export default function askGeminiPool<TResponse>(
   requests: AskGeminiPoolRequest<TResponse>[],
   poolSize: number,
   poolOptions: AskGeminiPoolOptions = {},
@@ -183,16 +178,8 @@ export async function runAskGeminiPool<TResponse = unknown>(
   executeRequest: AskGeminiExecutor<TResponse>,
 ): Promise<AskGeminiPoolResult<TResponse>> {
   const maxRetries = poolOptions.retry ?? 0;
-  const results: Array<{
-    index: number;
-    request: AskGeminiPoolRequest<TResponse>;
-    result: GeminiDetailedResponse<TResponse>;
-  }> = [];
-  const errors: Array<{
-    index: number;
-    request: AskGeminiPoolRequest<TResponse>;
-    error: unknown;
-  }> = [];
+  const results: AskGeminiPoolResult<TResponse>["results"] = [];
+  const errors: AskGeminiPoolResult<TResponse>["errors"] = [];
   const queue = requests.map((req, index) => ({ req, index, attempt: 0 }));
   let completed = 0;
   let activeWorkers = 0;

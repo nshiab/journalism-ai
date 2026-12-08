@@ -18,46 +18,8 @@ function validateStructuredResponse(response: unknown, schemaJson: unknown): unk
   return schema.parse(response);
 }
 
-/** The detailed response shape returned by {@link askOllama}.
- * @inline
- */
-export type OllamaDetailedResponse<TResponse = unknown> = {
-  response: TResponse;
-  fromCache: boolean;
-  prompt: string;
-  systemPrompt: string | null;
-  thinkingLevel: boolean | "low" | "medium" | "high" | null;
-  contextWindow: number | null;
-  temperature: number;
-  files: { path: string; type: "image" | "text" }[];
-  promptTokenCount: number;
-  outputTokenCount: number;
-  totalTokens: number;
-  /** Tokens per second; cached zero-duration rates are null after JSON serialization. */
-  tokensPerSecond: number | null;
-  durationMs: number;
-  model: string;
-  thoughts: string | null;
-};
-
-/** Configuration accepted by {@link askOllama}.
- * @inline
- */
-export type AskOllamaOptions<TResponse = unknown> = {
-  systemPrompt?: string;
-  model?: string;
-  ollama?: unknown;
-  files?: { path: string; type: "image" | "text" }[];
-  schemaJson?: unknown;
-  /** Cache the model response before user processing, not the callback output. Defaults to true. */
-  cache?: boolean;
-  contextWindow?: number;
-  thinkingLevel?: boolean | "low" | "medium" | "high";
-  temperature?: number;
-  ollamaParameters?: Partial<ChatRequest>;
-  /** Transform or validate the model response on every call, including cache hits. The callback output is never cached; rejected cached responses are removed. */
-  processResponse?: (response: unknown) => TResponse | Promise<TResponse>;
-};
+type AskOllamaOptions = NonNullable<Parameters<typeof askOllama>[1]>;
+type OllamaDetailedResponse = Awaited<ReturnType<typeof askOllama>>;
 
 /**
  * Interacts with a local Ollama model to perform a wide range of tasks.
@@ -145,8 +107,39 @@ export type AskOllamaOptions<TResponse = unknown> = {
  */
 export default function askOllama<TResponse = unknown>(
   prompt: string,
-  options?: AskOllamaOptions<TResponse>,
-): Promise<OllamaDetailedResponse<TResponse>>;
+  options?: {
+    systemPrompt?: string;
+    model?: string;
+    ollama?: unknown;
+    files?: { path: string; type: "image" | "text" }[];
+    schemaJson?: unknown;
+    /** Cache the original model response. Defaults to true. */
+    cache?: boolean;
+    contextWindow?: number;
+    thinkingLevel?: boolean | "low" | "medium" | "high";
+    temperature?: number;
+    ollamaParameters?: Partial<ChatRequest>;
+    /** Transform or validate the response on every call, including cache hits. A callback failure removes the cached response. */
+    processResponse?: (response: unknown) => TResponse | Promise<TResponse>;
+  },
+): Promise<{
+  response: TResponse;
+  fromCache: boolean;
+  prompt: string;
+  systemPrompt: string | null;
+  thinkingLevel: boolean | "low" | "medium" | "high" | null;
+  contextWindow: number | null;
+  temperature: number;
+  files: { path: string; type: "image" | "text" }[];
+  promptTokenCount: number;
+  outputTokenCount: number;
+  totalTokens: number;
+  /** The cached rate is null when duration is zero. */
+  tokensPerSecond: number | null;
+  durationMs: number;
+  model: string;
+  thoughts: string | null;
+}>;
 export default async function askOllama(
   prompt: string,
   options: AskOllamaOptions = {},
