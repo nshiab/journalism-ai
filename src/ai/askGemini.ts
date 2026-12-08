@@ -144,6 +144,17 @@ export type AskGeminiOptions<ResponseValue = unknown> = NonNullable<
  * console.log(`${result.totalTokens} tokens, $${result.estimatedCost}`);
  * ```
  *
+ * @example
+ * ```ts
+ * const result = await askGemini("Summarize these notes.", {
+ *   scheduleRequest: async (send) => {
+ *     await new Promise((resolve) => setTimeout(resolve, 250));
+ *     return send();
+ *   },
+ * });
+ * console.log(result.response);
+ * ```
+ *
  * @param prompt - The primary text prompt.
  * @param options.systemPrompt - Optional system prompt.
  * @param options.model - Model name; defaults to `AI_MODEL` env var.
@@ -204,6 +215,12 @@ export default function askGemini<ResponseValue = unknown>(
     temperature?: number;
     safetyEnabled?: boolean;
     geminiParameters?: Partial<GenerateContentParameters>;
+    /**
+     * Schedules each model HTTP attempt after request preparation and authentication.
+     * Call the supplied function to send the request and return its response.
+     * Cache hits bypass the scheduler. The SDK's HTTP timeout includes time waiting to send.
+     */
+    scheduleRequest?: (send: () => Promise<Response>) => Promise<Response>;
   },
 ): Promise<{
   response: ResponseValue;
@@ -421,10 +438,20 @@ export default async function askGemini(
   }
 
   // API call
-  const result = await client.models.generateContent({
-    ...params,
-    ...overrides,
-  });
+  const request: GenerateContentParameters = { ...params, ...overrides };
+  const scheduleRequest = options.scheduleRequest;
+  if (scheduleRequest) {
+    const httpOptions = request.config?.httpOptions;
+    const fetch = httpOptions?.fetch ?? ((input, init) => globalThis.fetch(input, init));
+    request.config = {
+      ...request.config,
+      httpOptions: {
+        ...httpOptions,
+        fetch: (input, init) => scheduleRequest(() => fetch(input, init)),
+      },
+    };
+  }
+  const result = await client.models.generateContent(request);
 
   let thoughts: string | null = null;
   let returnedResponse = "";
