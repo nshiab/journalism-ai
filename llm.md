@@ -56,7 +56,7 @@ for development commands.
 
 > **askGemini**\<`ResponseValue`\>(`prompt`, `options?`): `Promise`\<\{ `durationMs`: `number`; `estimatedCost`: `number` \| `null`; `files`: `object`[]; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number`; `prompt`: `string`; `promptTokenCount`: `number`; `response`: `ResponseValue`; `safetyEnabled`: `boolean`; `systemPrompt`: `string` \| `null`; `thinkingLevel`: `"minimal"` \| `"low"` \| `"medium"` \| `"high"` \| `null`; `thoughts`: `string` \| `null`; `thoughtsTokenCount`: `number`; `tokensPerSecond`: `number` \| `null`; `totalTokens`: `number`; `webSearch`: `boolean`; \}\>
 
-Defined in: [askGemini.ts:167](https://github.com/nshiab/journalism-ai/blob/v3.0.9/src/ai/askGemini.ts#L167)
+Defined in: [askGemini.ts:166](https://github.com/nshiab/journalism-ai/blob/v3.0.9/src/ai/askGemini.ts#L166)
 
 Interacts with Google's Gemini models to perform a wide range of tasks,
 from answering questions to analyzing multimedia content.
@@ -64,10 +64,9 @@ from answering questions to analyzing multimedia content.
 **Authentication**: set `AI_KEY` (API key) or `AI_PROJECT` + `AI_LOCATION`
 (Vertex AI) environment variables, or pass credentials directly via options.
 
-**Caching**: model calls can be slow and costly, so original responses are
-cached in `.journalism-cache` by default. `processResponse` reruns on every
-call, including cache hits, and its output is never cached. Keep it lightweight
-and optimize heavier processing, especially for large workloads.
+**Caching**: the original model response is saved in `.journalism-cache`
+before `processResponse` runs. The callback also runs on cache hits. If it
+throws or rejects, the error propagates and the original response stays cached.
 Set `cache: false` to disable caching.
 
 **File handling**: pass files via `files: [{ path, type }]`. Attach local files,
@@ -117,7 +116,7 @@ API key; defaults to `AI_KEY` env var.
 
 `boolean`
 
-Cache the model response before user processing, not the callback output. Defaults to true.
+Cache the original model response before calling `processResponse`. Defaults to true.
 
 ###### files?
 
@@ -147,7 +146,7 @@ Model name; defaults to `AI_MODEL` env var.
 
 (`response`) => `ResponseValue` \| `Promise`\<`ResponseValue`\>
 
-Transform or validate the model response on every call, including cache hits. The callback output is never cached; rejected cached responses are removed.
+Transform or validate the model response on every call, including cache hits. Callback failures leave the original response cached.
 
 ###### project?
 
@@ -287,17 +286,16 @@ console.log(`${result.totalTokens} tokens, $${result.estimatedCost}`);
 
 > **askGeminiPool**\<`TResponse`\>(`requests`, `poolSize`, `poolOptions?`): `Promise`\<\{ `errors`: `object`[]; `results`: `object`[]; \}\>
 
-Defined in: [askGeminiPool.ts:135](https://github.com/nshiab/journalism-ai/blob/v3.0.9/src/ai/askGeminiPool.ts#L135)
+Defined in: [askGeminiPool.ts:134](https://github.com/nshiab/journalism-ai/blob/v3.0.9/src/ai/askGeminiPool.ts#L134)
 
 Processes multiple Gemini requests concurrently using a pool of workers. This function wraps [askGemini](#askgemini) and manages parallel execution, retries, progress logging, and error handling for batch operations.
 
 Each request in the array is processed by a worker from the pool. The pool size controls how many requests run simultaneously. Results and errors are returned separately, sorted by their original index, making it easy to match outputs back to inputs.
 
-**Caching**: model calls can be slow and costly, so original responses are
-cached in `.journalism-cache` by default. `processResponse` reruns on every
-call, including cache hits, and its output is never cached. Keep it lightweight
-and optimize heavier processing, especially for large workloads.
-Set `options.cache: false` on each request to disable its cache.
+**Caching**: the original model response is cached before `processResponse`
+runs. When the pool retries a callback failure, it runs the callback again
+on the cached response. Set `options.cache: false` on a request to call the
+provider again on every retry.
 
 **Thinking** defaults to `"low"` for each request. To override it, set a
 supported `thinkingLevel` or `thinkingBudget` in that request's `options`.
@@ -455,7 +453,7 @@ for (const r of results) {
 
 > **askOllama**\<`TResponse`\>(`prompt`, `options?`): `Promise`\<\{ `contextWindow`: `number` \| `null`; `durationMs`: `number`; `files`: `object`[]; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number`; `prompt`: `string`; `promptTokenCount`: `number`; `response`: `TResponse`; `systemPrompt`: `string` \| `null`; `temperature`: `number`; `thinkingLevel`: `boolean` \| `"low"` \| `"medium"` \| `"high"` \| `null`; `thoughts`: `string` \| `null`; `tokensPerSecond`: `number` \| `null`; `totalTokens`: `number`; \}\>
 
-Defined in: [askOllama.ts:108](https://github.com/nshiab/journalism-ai/blob/v3.0.9/src/ai/askOllama.ts#L108)
+Defined in: [askOllama.ts:107](https://github.com/nshiab/journalism-ai/blob/v3.0.9/src/ai/askOllama.ts#L107)
 
 Interacts with a local Ollama model to perform a wide range of tasks.
 
@@ -468,10 +466,9 @@ non-default host.
 **File handling**: pass local files via `files: [{ path, type }]`. Only `"image"`
 and `"text"` types are supported for now.
 
-**Caching**: model calls can be slow and costly, so original responses are
-cached in `.journalism-cache` by default. `processResponse` reruns on every
-call, including cache hits, and its output is never cached. Keep it lightweight
-and optimize heavier processing, especially for large workloads.
+**Caching**: the original model response is saved in `.journalism-cache`
+before `processResponse` runs. The callback also runs on cache hits. If it
+throws or rejects, the error propagates and the original response stays cached.
 Set `cache: false` to disable caching.
 
 Temperature defaults to 0 for deterministic responses.
@@ -532,7 +529,7 @@ Extra params merged into `client.chat`.
 
 (`response`) => `TResponse` \| `Promise`\<`TResponse`\>
 
-Transform or validate the response on every call, including cache hits. A callback failure removes the cached response.
+Transform or validate the response on every call, including cache hits. Callback failures leave the original response cached.
 
 ###### schemaJson?
 

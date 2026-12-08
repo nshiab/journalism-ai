@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { test } from "vite-plus/test";
 import { deepStrictEqual as assertEquals, rejects as assertRejects } from "node:assert/strict";
-import { existsSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { readAndProcessCache } from "../../../src/ai/helpers/cache.ts";
 
 test("processes cached responses synchronously and asynchronously", async () => {
@@ -23,21 +23,17 @@ test("processes cached responses synchronously and asynchronously", async () => 
   assertEquals(asyncResult, { response: "raw-async", count: 1 });
 });
 
-test("removes a cached response when processing rejects it", async () => {
+test("preserves a cached response when processing rejects it", async () => {
   const cacheFile = `cache-${crypto.randomUUID()}.json`;
-  writeFileSync(cacheFile, JSON.stringify({ response: "invalid" }));
+  const original = { response: "raw" };
+  const decode = (value: unknown) => z.object({ response: z.string() }).parse(value);
+  const error = new Error("Failed to process response");
+  writeFileSync(cacheFile, JSON.stringify(original));
 
   await assertRejects(
-    () =>
-      readAndProcessCache(
-        cacheFile,
-        (value) => z.object({ response: z.unknown() }).parse(value),
-        () => {
-          throw new Error("Invalid response");
-        },
-      ),
-    /Invalid response/,
+    () => readAndProcessCache(cacheFile, decode, () => Promise.reject(error)),
+    error,
   );
 
-  assertEquals(existsSync(cacheFile), false);
+  assertEquals(await readAndProcessCache(cacheFile, decode), original);
 });

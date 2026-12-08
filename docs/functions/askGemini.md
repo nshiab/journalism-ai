@@ -8,7 +8,7 @@
 
 > **askGemini**\<`ResponseValue`\>(`prompt`, `options?`): `Promise`\<\{ `durationMs`: `number`; `estimatedCost`: `number` \| `null`; `files`: `object`[]; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number`; `prompt`: `string`; `promptTokenCount`: `number`; `response`: `ResponseValue`; `safetyEnabled`: `boolean`; `systemPrompt`: `string` \| `null`; `thinkingLevel`: `"minimal"` \| `"low"` \| `"medium"` \| `"high"` \| `null`; `thoughts`: `string` \| `null`; `thoughtsTokenCount`: `number`; `tokensPerSecond`: `number` \| `null`; `totalTokens`: `number`; `webSearch`: `boolean`; \}\>
 
-Defined in: [askGemini.ts:167](https://github.com/nshiab/journalism-ai/blob/v3.0.9/src/ai/askGemini.ts#L167)
+Defined in: [askGemini.ts:166](https://github.com/nshiab/journalism-ai/blob/v3.0.9/src/ai/askGemini.ts#L166)
 
 Interacts with Google's Gemini models to perform a wide range of tasks,
 from answering questions to analyzing multimedia content.
@@ -16,10 +16,9 @@ from answering questions to analyzing multimedia content.
 **Authentication**: set `AI_KEY` (API key) or `AI_PROJECT` + `AI_LOCATION`
 (Vertex AI) environment variables, or pass credentials directly via options.
 
-**Caching**: model calls can be slow and costly, so original responses are
-cached in `.journalism-cache` by default. `processResponse` reruns on every
-call, including cache hits, and its output is never cached. Keep it lightweight
-and optimize heavier processing, especially for large workloads.
+**Caching**: the original model response is saved in `.journalism-cache`
+before `processResponse` runs. The callback also runs on cache hits. If it
+throws or rejects, the error propagates and the original response stays cached.
 Set `cache: false` to disable caching.
 
 **File handling**: pass files via `files: [{ path, type }]`. Attach local files,
@@ -69,7 +68,7 @@ API key; defaults to `AI_KEY` env var.
 
 `boolean`
 
-Cache the model response before user processing, not the callback output. Defaults to true.
+Cache the original model response before calling `processResponse`. Defaults to true.
 
 #### files?
 
@@ -99,7 +98,7 @@ Model name; defaults to `AI_MODEL` env var.
 
 (`response`) => `ResponseValue` \| `Promise`\<`ResponseValue`\>
 
-Transform or validate the model response on every call, including cache hits. The callback output is never cached; rejected cached responses are removed.
+Transform or validate the model response on every call, including cache hits. Callback failures leave the original response cached.
 
 #### project?
 

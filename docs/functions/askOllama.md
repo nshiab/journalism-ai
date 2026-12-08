@@ -8,7 +8,7 @@
 
 > **askOllama**\<`TResponse`\>(`prompt`, `options?`): `Promise`\<\{ `contextWindow`: `number` \| `null`; `durationMs`: `number`; `files`: `object`[]; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number`; `prompt`: `string`; `promptTokenCount`: `number`; `response`: `TResponse`; `systemPrompt`: `string` \| `null`; `temperature`: `number`; `thinkingLevel`: `boolean` \| `"low"` \| `"medium"` \| `"high"` \| `null`; `thoughts`: `string` \| `null`; `tokensPerSecond`: `number` \| `null`; `totalTokens`: `number`; \}\>
 
-Defined in: [askOllama.ts:108](https://github.com/nshiab/journalism-ai/blob/v3.0.9/src/ai/askOllama.ts#L108)
+Defined in: [askOllama.ts:107](https://github.com/nshiab/journalism-ai/blob/v3.0.9/src/ai/askOllama.ts#L107)
 
 Interacts with a local Ollama model to perform a wide range of tasks.
 
@@ -21,10 +21,9 @@ non-default host.
 **File handling**: pass local files via `files: [{ path, type }]`. Only `"image"`
 and `"text"` types are supported for now.
 
-**Caching**: model calls can be slow and costly, so original responses are
-cached in `.journalism-cache` by default. `processResponse` reruns on every
-call, including cache hits, and its output is never cached. Keep it lightweight
-and optimize heavier processing, especially for large workloads.
+**Caching**: the original model response is saved in `.journalism-cache`
+before `processResponse` runs. The callback also runs on cache hits. If it
+throws or rejects, the error propagates and the original response stays cached.
 Set `cache: false` to disable caching.
 
 Temperature defaults to 0 for deterministic responses.
@@ -85,7 +84,7 @@ Extra params merged into `client.chat`.
 
 (`response`) => `TResponse` \| `Promise`\<`TResponse`\>
 
-Transform or validate the response on every call, including cache hits. A callback failure removes the cached response.
+Transform or validate the response on every call, including cache hits. Callback failures leave the original response cached.
 
 #### schemaJson?
 
