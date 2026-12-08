@@ -1,8 +1,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { GoogleGenAI } from "@google/genai";
 import ollama from "ollama";
 import crypto from "node:crypto";
 import { type GetEmbeddingOptions, resolveEmbeddingRequest } from "./embeddingOptions.ts";
-import createGeminiClient from "./helpers/createGeminiClient.ts";
 import formatDuration from "./helpers/formatDuration.ts";
 
 /**
@@ -12,7 +12,7 @@ import formatDuration from "./helpers/formatDuration.ts";
  *
  * **Authentication**:
  * With no explicit provider, credentials, model information, and provider selection come from environment variables (`AI_KEY`, `AI_PROJECT`, `AI_LOCATION`, `AI_EMBEDDINGS_MODEL`, `AI_EMBEDDINGS_PROVIDER`). Providerless options intentionally contain only fields shared by every provider.
- * The Gemini Developer API defaults to `v1beta`. Set `GOOGLE_GENAI_API_VERSION` to choose another API version.
+ * The Gemini Developer API defaults to `v1`.
  *
  * **Local Models**:
  * To use a local model with Ollama, pass `provider: "ollama"`, or set `AI_EMBEDDINGS_PROVIDER=ollama` (the legacy `OLLAMA` environment variable is also supported), and ensure Ollama is running. A custom `Ollama` client can be passed in the provider-specific `ollama` option.
@@ -167,7 +167,7 @@ export default async function getEmbedding(
         "No Vertex credentials found. Set AI_PROJECT and AI_LOCATION, or pass an API key for Vertex Express Mode.",
       );
     }
-    const client = createGeminiClient({
+    const client = new GoogleGenAI({
       apiKey: resolved.apiKey,
       vertexai: identity.backend === "vertex",
       project: resolved.project,
