@@ -8,7 +8,7 @@
 
 > **askOllama**\<`TResponse`\>(`prompt`, `options?`): `Promise`\<\{ `contextWindow`: `number` \| `null`; `durationMs`: `number`; `files`: `object`[]; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number`; `prompt`: `string`; `promptTokenCount`: `number`; `response`: `TResponse`; `systemPrompt`: `string` \| `null`; `temperature`: `number`; `thinkingLevel`: `boolean` \| `"low"` \| `"medium"` \| `"high"` \| `null`; `thoughts`: `string` \| `null`; `tokensPerSecond`: `number` \| `null`; `totalTokens`: `number`; \}\>
 
-Defined in: [askOllama.ts:146](https://github.com/nshiab/journalism-ai/blob/v3.0.9/src/ai/askOllama.ts#L146)
+Defined in: [askOllama.ts:108](https://github.com/nshiab/journalism-ai/blob/v3.0.9/src/ai/askOllama.ts#L108)
 
 Interacts with a local Ollama model to perform a wide range of tasks.
 
@@ -49,7 +49,7 @@ The primary text prompt.
 
 `boolean`
 
-Cache the model response before user processing, not the callback output. Defaults to true.
+Cache the original model response. Defaults to true.
 
 #### contextWindow?
 
@@ -85,7 +85,7 @@ Extra params merged into `client.chat`.
 
 (`response`) => `TResponse` \| `Promise`\<`TResponse`\>
 
-Transform or validate the model response on every call, including cache hits. The callback output is never cached; rejected cached responses are removed.
+Transform or validate the response on every call, including cache hits. A callback failure removes the cached response.
 
 #### schemaJson?
 
