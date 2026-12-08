@@ -40,10 +40,9 @@ export type AskGeminiOptions<ResponseValue = unknown> = NonNullable<
  * **Authentication**: set `AI_KEY` (API key) or `AI_PROJECT` + `AI_LOCATION`
  * (Vertex AI) environment variables, or pass credentials directly via options.
  *
- * **Caching**: model calls can be slow and costly, so original responses are
- * cached in `.journalism-cache` by default. `processResponse` reruns on every
- * call, including cache hits, and its output is never cached. Keep it lightweight
- * and optimize heavier processing, especially for large workloads.
+ * **Caching**: the original model response is saved in `.journalism-cache`
+ * before `processResponse` runs. The callback also runs on cache hits. If it
+ * throws or rejects, the error propagates and the original response stays cached.
  * Set `cache: false` to disable caching.
  *
  * **File handling**: pass files via `files: [{ path, type }]`. Attach local files,
@@ -196,9 +195,9 @@ export default function askGemini<ResponseValue = unknown>(
       };
     }[];
     schemaJson?: unknown;
-    /** Cache the model response before user processing, not the callback output. Defaults to true. */
+    /** Cache the original model response before calling `processResponse`. Defaults to true. */
     cache?: boolean;
-    /** Transform or validate the model response on every call, including cache hits. The callback output is never cached; rejected cached responses are removed. */
+    /** Transform or validate the model response on every call, including cache hits. Callback failures leave the original response cached. */
     processResponse?: (response: unknown) => ResponseValue | Promise<ResponseValue>;
     thinkingBudget?: number;
     thinkingLevel?: "minimal" | "low" | "medium" | "high";
@@ -475,15 +474,13 @@ export default async function askGemini(
     );
   }
 
-  const processedResponse = options.processResponse
-    ? await options.processResponse(
-        cacheFiles ? structuredClone(detailedData.response) : detailedData.response,
-      )
-    : detailedData.response;
-
   if (cacheFiles) {
     writeCache(cacheFiles.cacheFile, detailedData);
   }
+
+  const processedResponse = options.processResponse
+    ? await options.processResponse(detailedData.response)
+    : detailedData.response;
 
   return { ...detailedData, response: processedResponse };
 }

@@ -16,11 +16,10 @@ type AskGeminiExecutor<TResponse> = (
  *
  * Each request in the array is processed by a worker from the pool. The pool size controls how many requests run simultaneously. Results and errors are returned separately, sorted by their original index, making it easy to match outputs back to inputs.
  *
- * **Caching**: model calls can be slow and costly, so original responses are
- * cached in `.journalism-cache` by default. `processResponse` reruns on every
- * call, including cache hits, and its output is never cached. Keep it lightweight
- * and optimize heavier processing, especially for large workloads.
- * Set `options.cache: false` on each request to disable its cache.
+ * **Caching**: the original model response is cached before `processResponse`
+ * runs. When the pool retries a callback failure, it runs the callback again
+ * on the cached response. Set `options.cache: false` on a request to call the
+ * provider again on every retry.
  *
  * **Thinking** defaults to `"low"` for each request. To override it, set a
  * supported `thinkingLevel` or `thinkingBudget` in that request's `options`.
@@ -138,7 +137,7 @@ export default function askGeminiPool<TResponse = unknown>(
     id?: string;
     /** Primary text input for Gemini. */
     prompt: string;
-    /** Transform or validate inside the retry loop, including on cache hits. Callback output is never cached. */
+    /** Transform or validate inside the retry loop. Callback failures leave the original response cached. */
     processResponse?: (response: unknown) => TResponse | Promise<TResponse>;
     /** Gemini options for this request. Caching defaults to true. */
     options?: Omit<AskGeminiOptions<TResponse>, "processResponse">;

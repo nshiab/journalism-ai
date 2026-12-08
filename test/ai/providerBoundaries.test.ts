@@ -2,7 +2,7 @@ import { afterEach, expect, expectTypeOf, test, vi } from "vite-plus/test";
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { Ollama } from "ollama";
 import { z } from "zod";
-import { askGemini, askOllama, getEmbedding } from "../../src/index.ts";
+import { askGemini, askGeminiPool, askOllama, getEmbedding } from "../../src/index.ts";
 
 const geminiOptions = { apiKey: "test-key", model: "gemini-3.5-flash", cache: false };
 const geminiPayload = {
@@ -202,21 +202,49 @@ test("Gemini cached responses retain null rates and raw data for changed async p
   expect(requests).toHaveLength(1);
 });
 
-test("Gemini removes processor-rejected cache entries and fetches again on caller retry", async () => {
+test.each(["Gemini", "Ollama"])(
+  "%s retains fresh and cached responses after callback errors",
+  async (provider) => {
+    const requests: unknown[] = provider === "Gemini" ? mockGemini() : [];
+    const schema = z.object({ value: z.number() });
+    const error = new Error("Failed to process response");
+    const processResponse = vi
+      .fn((response: unknown) => Promise.resolve(schema.parse(response).value))
+      .mockRejectedValueOnce(error)
+      .mockRejectedValueOnce(error);
+    const options = { cache: true, schemaJson: z.toJSONSchema(schema), processResponse };
+    const prompt = "reuse response after callback error";
+    const ollama = fakeOllama('{"value":7}', requests);
+    const request = () =>
+      provider === "Gemini"
+        ? askGemini(prompt, { ...geminiOptions, ...options })
+        : askOllama(prompt, { model: "test-model", ollama, ...options });
+
+    await expect(request()).rejects.toBe(error);
+    await expect(request()).rejects.toBe(error);
+    await expect(request()).resolves.toMatchObject({ fromCache: true, response: 7 });
+    expect(processResponse).toHaveBeenCalledTimes(3);
+    expect(requests).toHaveLength(1);
+  },
+);
+
+test("Gemini pool retries a failed callback against the same model response", async () => {
   const requests = mockGemini();
-  const options = { ...geminiOptions, cache: true };
-  await askGemini("invalidate cache", options);
-  await expect(
-    askGemini("invalidate cache", {
-      ...options,
-      processResponse: () => {
-        throw new Error("rejected");
-      },
-    }),
-  ).rejects.toThrow("rejected");
-  const result = await askGemini("invalidate cache", options);
-  expect(result.fromCache).toBe(false);
-  expect(requests).toHaveLength(2);
+  const processResponse = vi
+    .fn((value: unknown) => String(value))
+    .mockImplementationOnce(() => {
+      throw new Error("Failed to process response");
+    });
+  const { results, errors } = await askGeminiPool(
+    [{ prompt: "retry callback", options: { ...geminiOptions, cache: true }, processResponse }],
+    1,
+    { retry: 1 },
+  );
+
+  expect(errors).toEqual([]);
+  expect(results).toMatchObject([{ result: { fromCache: true, response: '{"value":7}' } }]);
+  expect(processResponse).toHaveBeenCalledTimes(2);
+  expect(requests).toHaveLength(1);
 });
 
 test("Ollama retains file order, reasoning, context, SDK overrides, and processor inference", async () => {

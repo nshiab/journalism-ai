@@ -33,9 +33,9 @@ export function writeCache(cacheFile: string, response: unknown): void {
 }
 
 /**
- * Reads a cached object and optionally transforms its `response`. If the
- * transform rejects the cached value, the cache entry is removed so a retry
- * can generate a fresh response.
+ * Reads and validates a cached object before optionally transforming its
+ * `response`. A validation failure removes the invalid entry. A callback
+ * failure propagates and leaves the original response available for reuse.
  */
 export async function readAndProcessCache<TCached extends { response: unknown }>(
   cacheFile: string,
@@ -44,13 +44,12 @@ export async function readAndProcessCache<TCached extends { response: unknown }>
 ): Promise<TCached | (Omit<TCached, "response"> & { response: unknown }) | null> {
   const value = readCache(cacheFile);
   if (value === null) return null;
+  let cached: TCached;
   try {
-    const cached = decode(value);
-    return processResponse
-      ? { ...cached, response: await processResponse(cached.response) }
-      : cached;
+    cached = decode(value);
   } catch (error) {
     rmSync(cacheFile);
     throw error;
   }
+  return processResponse ? { ...cached, response: await processResponse(cached.response) } : cached;
 }

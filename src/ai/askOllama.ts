@@ -33,10 +33,9 @@ type OllamaDetailedResponse = Awaited<ReturnType<typeof askOllama>>;
  * **File handling**: pass local files via `files: [{ path, type }]`. Only `"image"`
  * and `"text"` types are supported for now.
  *
- * **Caching**: model calls can be slow and costly, so original responses are
- * cached in `.journalism-cache` by default. `processResponse` reruns on every
- * call, including cache hits, and its output is never cached. Keep it lightweight
- * and optimize heavier processing, especially for large workloads.
+ * **Caching**: the original model response is saved in `.journalism-cache`
+ * before `processResponse` runs. The callback also runs on cache hits. If it
+ * throws or rejects, the error propagates and the original response stays cached.
  * Set `cache: false` to disable caching.
  *
  * Temperature defaults to 0 for deterministic responses.
@@ -119,7 +118,7 @@ export default function askOllama<TResponse = unknown>(
     thinkingLevel?: boolean | "low" | "medium" | "high";
     temperature?: number;
     ollamaParameters?: Partial<ChatRequest>;
-    /** Transform or validate the response on every call, including cache hits. A callback failure removes the cached response. */
+    /** Transform or validate the response on every call, including cache hits. Callback failures leave the original response cached. */
     processResponse?: (response: unknown) => TResponse | Promise<TResponse>;
   },
 ): Promise<{
@@ -235,19 +234,16 @@ export default async function askOllama(
   // Cache check
   const cacheFiles = (options.cache ?? true) ? initCache(params) : null;
   if (cacheFiles) {
-    const processCachedResponse =
-      hasSchema || options.processResponse
-        ? async (response: unknown): Promise<unknown> => {
-            const validatedResponse = validateStructuredResponse(response, options.schemaJson);
-            return options.processResponse
-              ? await options.processResponse(validatedResponse)
-              : validatedResponse;
-          }
-        : undefined;
     const hit = await readAndProcessCache(
       cacheFiles.cacheFile,
-      (value): OllamaDetailedResponse => ollamaCachedResponse.parse(value),
-      processCachedResponse,
+      (value): OllamaDetailedResponse => {
+        const cached = ollamaCachedResponse.parse(value);
+        return {
+          ...cached,
+          response: validateStructuredResponse(cached.response, options.schemaJson),
+        };
+      },
+      options.processResponse,
     );
     if (hit !== null) {
       return { ...hit, fromCache: true };
@@ -294,15 +290,13 @@ export default async function askOllama(
   detailedData.durationMs = durationMs;
   detailedData.thoughts = thoughts;
 
-  const processedResponse = options.processResponse
-    ? await options.processResponse(
-        cacheFiles ? structuredClone(detailedData.response) : detailedData.response,
-      )
-    : validatedResponse;
-
   if (cacheFiles) {
     writeCache(cacheFiles.cacheFile, detailedData);
   }
+
+  const processedResponse = options.processResponse
+    ? await options.processResponse(detailedData.response)
+    : detailedData.response;
 
   return { ...detailedData, response: processedResponse };
 }
