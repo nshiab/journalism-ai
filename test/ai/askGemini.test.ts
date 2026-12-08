@@ -169,6 +169,62 @@ test("forwards remote files and per-video metadata and preserves it on cache hit
   });
 });
 
+test("schedules fresh model HTTP requests while reusing cached responses", async () => {
+  await inTemporaryDirectory(async () => {
+    const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const body: unknown = await new Request(input, init).json();
+      expect(body).toMatchObject({ generationConfig: { temperature: 0.4 } });
+      return Response.json({ candidates: [{ content: { parts: [{ text: "answer" }] } }] });
+    });
+    const scheduleRequest = vi.fn(async (send: () => Promise<Response>) => send());
+    try {
+      const options = { apiKey: "test-key", model: "test-model", temperature: 0.4 };
+      const first = await askGemini("A cacheable prompt", { ...options, scheduleRequest });
+      const cached = await askGemini("A cacheable prompt", options);
+
+      expect(first.response).toBe("answer");
+      expect(cached.fromCache).toBe(true);
+      expect(scheduleRequest).toHaveBeenCalledTimes(1);
+      expect(fetch).toHaveBeenCalledTimes(1);
+    } finally {
+      fetch.mockRestore();
+    }
+  });
+});
+
+test("schedules each SDK retry and preserves a custom fetch", async () => {
+  const attempts: string[] = [];
+  const result = await askGemini("A retryable prompt", {
+    apiKey: "test-key",
+    model: "test-model",
+    cache: false,
+    scheduleRequest: (send) => {
+      attempts.push("schedule");
+      return send();
+    },
+    geminiParameters: {
+      config: {
+        temperature: 0.6,
+        httpOptions: {
+          retryOptions: { attempts: 2, initialDelay: 0.001, maxDelay: 0.001 },
+          fetch: async (input, init) => {
+            const body: unknown = await new Request(input, init).json();
+            expect(body).toMatchObject({ generationConfig: { temperature: 0.6 } });
+            attempts.push("fetch");
+            if (attempts.length === 2) {
+              return Response.json({ error: { message: "Unavailable" } }, { status: 503 });
+            }
+            return Response.json({ candidates: [{ content: { parts: [{ text: "retried" }] } }] });
+          },
+        },
+      },
+    },
+  });
+
+  expect(result.response).toBe("retried");
+  expect(attempts).toEqual(["schedule", "fetch", "schedule", "fetch"]);
+});
+
 test("uses distinct cache entries for different geminiParameters overrides", async () => {
   await inTemporaryDirectory(async () => {
     let requests = 0;

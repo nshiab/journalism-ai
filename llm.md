@@ -56,7 +56,7 @@ for development commands.
 
 > **askGemini**\<`ResponseValue`\>(`prompt`, `options?`): `Promise`\<\{ `durationMs`: `number`; `estimatedCost`: `number` \| `null`; `files`: `object`[]; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number`; `prompt`: `string`; `promptTokenCount`: `number`; `response`: `ResponseValue`; `safetyEnabled`: `boolean`; `systemPrompt`: `string` \| `null`; `thinkingLevel`: `"minimal"` \| `"low"` \| `"medium"` \| `"high"` \| `null`; `thoughts`: `string` \| `null`; `thoughtsTokenCount`: `number`; `tokensPerSecond`: `number` \| `null`; `totalTokens`: `number`; `webSearch`: `boolean`; \}\>
 
-Defined in: [askGemini.ts:166](https://github.com/nshiab/journalism-ai/blob/v3.0.9/src/ai/askGemini.ts#L166)
+Defined in: [askGemini.ts:177](https://github.com/nshiab/journalism-ai/blob/v3.0.9/src/ai/askGemini.ts#L177)
 
 Interacts with Google's Gemini models to perform a wide range of tasks,
 from answering questions to analyzing multimedia content.
@@ -159,6 +159,14 @@ GCP project ID; defaults to `AI_PROJECT` env var.
 `boolean`
 
 Override safety filter defaults; this library requires `true` with API-key authentication.
+
+###### scheduleRequest?
+
+(`send`) => `Promise`\<`Response`\>
+
+Schedules each model HTTP attempt after request preparation and authentication.
+Call the supplied function to send the request and return its response.
+Cache hits bypass the scheduler. The SDK's HTTP timeout includes time waiting to send.
 
 ###### schemaJson?
 
@@ -278,6 +286,16 @@ console.log(result.response);
 const result = await askGemini("What is the capital of France?");
 console.log(result.response); // "Paris"
 console.log(`${result.totalTokens} tokens, $${result.estimatedCost}`);
+```
+
+```ts
+const result = await askGemini("Summarize these notes.", {
+  scheduleRequest: async (send) => {
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    return send();
+  },
+});
+console.log(result.response);
 ```
 
 ***
