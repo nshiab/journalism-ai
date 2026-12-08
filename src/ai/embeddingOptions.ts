@@ -49,6 +49,8 @@ export interface GeminiEmbeddingOptions extends EmbeddingCommonOptions {
   vertex?: false;
   /** Gemini API key. Defaults to `AI_KEY`. */
   apiKey?: string;
+  /** Service-account credentials require Vertex AI. */
+  credentials?: never;
   /** Vertex projects are not valid for the Gemini API. */
   project?: never;
   /** Vertex locations are not valid for the Gemini API. */
@@ -69,6 +71,8 @@ export interface VertexEmbeddingOptions extends EmbeddingCommonOptions {
   vertex: true;
   /** Vertex Express Mode API key. */
   apiKey?: string;
+  /** Optional service-account JSON file path or email and private key. Use without an API key. */
+  credentials?: { email: string; privateKey: string } | string;
   /** Google Cloud project. Defaults to `AI_PROJECT`. */
   project?: string;
   /** Google Cloud location. Defaults to `AI_LOCATION`. */
@@ -108,6 +112,8 @@ export interface OllamaEmbeddingOptions extends EmbeddingCommonOptions {
   contextWindow?: number;
   /** Gemini and Vertex API keys are not valid for Ollama. */
   apiKey?: never;
+  /** Google service-account credentials are not valid for Ollama. */
+  credentials?: never;
   /** Vertex selection is not valid for Ollama. */
   vertex?: never;
   /** Vertex projects are not valid for Ollama. */
@@ -126,6 +132,8 @@ export interface EnvironmentEmbeddingOptions extends EmbeddingCommonOptions {
   provider?: never;
   /** Direct credentials require an explicit provider. */
   apiKey?: never;
+  /** Service-account credentials require explicit Vertex AI selection. */
+  credentials?: never;
   /** Direct backend selection requires an explicit provider. */
   vertex?: never;
   /** Direct deployment selection requires an explicit provider. */
@@ -213,6 +221,7 @@ export type EmbeddingIdentity =
 type RuntimeEmbeddingOptions = EmbeddingCommonOptions & {
   provider?: EmbeddingProvider;
   apiKey?: string;
+  credentials?: VertexEmbeddingOptions["credentials"];
   vertex?: boolean;
   project?: string;
   location?: string;
@@ -305,6 +314,13 @@ export function resolveEmbeddingRequest(
   environment: EmbeddingEnvironment = process.env,
 ): ResolvedEmbeddingRequest {
   const options: RuntimeEmbeddingOptions = typedOptions;
+  const hasCredentials = options.credentials !== undefined;
+  if (hasCredentials && (options.provider !== "gemini" || options.vertex !== true)) {
+    throw new Error('Vertex AI credentials require provider: "gemini" and vertex: true.');
+  }
+  if (hasCredentials && options.apiKey !== undefined) {
+    throw new Error("Vertex AI credentials cannot be combined with apiKey.");
+  }
   const provider = resolveProvider(options, environment);
   const model = options.model ?? environment.AI_EMBEDDINGS_MODEL;
   if (!model) {
@@ -331,7 +347,7 @@ export function resolveEmbeddingRequest(
   const location = options.location ?? environment.AI_LOCATION;
   const vertex =
     options.vertex === true || (!explicitlySelected && Boolean(project) && Boolean(location));
-  const apiKey = options.apiKey ?? environment.AI_KEY;
+  const apiKey = hasCredentials ? undefined : (options.apiKey ?? environment.AI_KEY);
 
   if (vertex) {
     const identity: VertexEmbeddingIdentity = {

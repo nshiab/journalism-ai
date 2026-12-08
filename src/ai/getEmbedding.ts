@@ -4,6 +4,7 @@ import ollama from "ollama";
 import crypto from "node:crypto";
 import { type GetEmbeddingOptions, resolveEmbeddingRequest } from "./embeddingOptions.ts";
 import formatDuration from "./helpers/formatDuration.ts";
+import readVertexCredentials from "./helpers/readVertexCredentials.ts";
 
 /**
  * Generates a numerical embedding (vector representation) for a given text string. Embeddings are crucial for various natural language processing (NLP) tasks, including semantic search, text classification, clustering, and anomaly detection, as they allow text to be processed and compared mathematically.
@@ -18,12 +19,13 @@ import formatDuration from "./helpers/formatDuration.ts";
  * To use a local model with Ollama, pass `provider: "ollama"`, or set `AI_EMBEDDINGS_PROVIDER=ollama` (the legacy `OLLAMA` environment variable is also supported), and ensure Ollama is running. A custom `Ollama` client can be passed in the provider-specific `ollama` option.
  *
  * **Caching**:
- * Responses are cached by default in a local `.journalism-cache` directory. If the same request is made again, the cached response will be returned, avoiding redundant API calls. Set `cache` to `false` to disable caching. Remember to add `.journalism-cache` to your `.gitignore` file.
+ * Responses are cached by default in a local `.journalism-cache` directory. If the same request is made again, the cached response will be returned, avoiding redundant API calls. Explicit Vertex AI service accounts use separate cache entries per account and deployment. Set `cache` to `false` to disable caching. Remember to add `.journalism-cache` to your `.gitignore` file.
  *
  * **Options:**
  * - `provider`: Explicitly selects Gemini/Vertex or Ollama. When omitted, `AI_EMBEDDINGS_PROVIDER` is used, then the legacy `OLLAMA` fallback, then Gemini.
  * - `model`: The specific embedding model to use (e.g., 'text-embedding-004'). Defaults to the `AI_EMBEDDINGS_MODEL` environment variable.
  * - `apiKey`: Your Gemini API or Vertex Express Mode API key. Defaults to the `AI_KEY` environment variable.
+ * - `credentials`: For Vertex AI with `provider: "gemini"` and `vertex: true`, pass a service-account JSON file path or an object with `email` and `privateKey`. Requires a project and location and cannot be combined with `apiKey`.
  * - `vertex`: If `true`, explicitly selects the Vertex AI backend for the Google provider.
  * - `project`: Your Google Cloud project ID for Vertex AI. Defaults to the `AI_PROJECT` environment variable.
  * - `location`: The Google Cloud location for your Vertex AI project. Defaults to the `AI_LOCATION` environment variable.
@@ -58,13 +60,14 @@ import formatDuration from "./helpers/formatDuration.ts";
  * ```
  * @example
  * ```ts
- * // Explicit Vertex AI usage.
+ * // Explicit Vertex AI usage with a service-account file.
  * const vertexEmbedding = await getEmbedding("Local reporting matters.", {
  *   provider: "gemini",
  *   vertex: true,
  *   model: "text-embedding-004",
  *   project: "your-project",
  *   location: "northamerica-northeast1",
+ *   credentials: "./vertex-service-account.json",
  * });
  * ```
  * @example
@@ -110,13 +113,19 @@ export default async function getEmbedding(
   const { identity } = resolved;
   const model = identity.model;
   const cache = options.cache ?? true;
+  const credentials = options.credentials;
+  if (credentials !== undefined && !(resolved.project && resolved.location)) {
+    throw new Error("Vertex AI credentials require a project and location.");
+  }
+  const vertexCredentials =
+    credentials === undefined ? undefined : await readVertexCredentials(credentials);
 
   if (options.verbose) {
     console.log(`\nText for ${model}:`);
     console.log(text.length > 50 ? `${text.slice(0, 50)}...` : text);
   }
 
-  const cacheKeyInput = { identity, text };
+  const cacheKeyInput = { identity, text, vertexAccount: vertexCredentials?.client_email };
 
   let cacheFileJSON;
   if (cache) {
@@ -172,6 +181,9 @@ export default async function getEmbedding(
       vertexai: identity.backend === "vertex",
       project: resolved.project,
       location: resolved.location,
+      ...(vertexCredentials === undefined
+        ? {}
+        : { googleAuthOptions: { credentials: vertexCredentials } }),
     });
     await options.beforeRequest?.();
     const response = await client.models.embedContent({
