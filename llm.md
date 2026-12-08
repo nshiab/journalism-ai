@@ -56,13 +56,15 @@ for development commands.
 
 > **askGemini**\<`ResponseValue`\>(`prompt`, `options?`): `Promise`\<\{ `durationMs`: `number`; `estimatedCost`: `number` \| `null`; `files`: `object`[]; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number`; `prompt`: `string`; `promptTokenCount`: `number`; `response`: `ResponseValue`; `safetyEnabled`: `boolean`; `systemPrompt`: `string` \| `null`; `thinkingLevel`: `"minimal"` \| `"low"` \| `"medium"` \| `"high"` \| `null`; `thoughts`: `string` \| `null`; `thoughtsTokenCount`: `number`; `tokensPerSecond`: `number` \| `null`; `totalTokens`: `number`; `webSearch`: `boolean`; \}\>
 
-Defined in: [askGemini.ts:177](https://github.com/nshiab/journalism-ai/blob/v3.0.9/src/ai/askGemini.ts#L177)
+Defined in: [askGemini.ts:180](https://github.com/nshiab/journalism-ai/blob/v3.0.9/src/ai/askGemini.ts#L180)
 
 Interacts with Google's Gemini models to perform a wide range of tasks,
 from answering questions to analyzing multimedia content.
 
 **Authentication**: set `AI_KEY` (API key) or `AI_PROJECT` + `AI_LOCATION`
 (Vertex AI) environment variables, or pass credentials directly via options.
+The Gemini Developer API defaults to `v1beta`. Set `GOOGLE_GENAI_API_VERSION`
+to choose another API version.
 
 **Caching**: the original model response is saved in `.journalism-cache`
 before `processResponse` runs. The callback also runs on cache hits. If it
@@ -630,7 +632,7 @@ console.log(`${result.totalTokens} tokens in ${result.durationMs}ms`);
 
 > **getEmbedding**(`text`, `options?`): `Promise`\<`number`[]\>
 
-Defined in: [getEmbedding.ts:103](https://github.com/nshiab/journalism-ai/blob/v3.0.9/src/ai/getEmbedding.ts#L103)
+Defined in: [getEmbedding.ts:104](https://github.com/nshiab/journalism-ai/blob/v3.0.9/src/ai/getEmbedding.ts#L104)
 
 Generates a numerical embedding (vector representation) for a given text string. Embeddings are crucial for various natural language processing (NLP) tasks, including semantic search, text classification, clustering, and anomaly detection, as they allow text to be processed and compared mathematically.
 
@@ -638,6 +640,7 @@ This function supports both Google's Gemini AI models and local models running w
 
 **Authentication**:
 With no explicit provider, credentials, model information, and provider selection come from environment variables (`AI_KEY`, `AI_PROJECT`, `AI_LOCATION`, `AI_EMBEDDINGS_MODEL`, `AI_EMBEDDINGS_PROVIDER`). Providerless options intentionally contain only fields shared by every provider.
+The Gemini Developer API defaults to `v1beta`. Set `GOOGLE_GENAI_API_VERSION` to choose another API version.
 
 **Local Models**:
 To use a local model with Ollama, pass `provider: "ollama"`, or set `AI_EMBEDDINGS_PROVIDER=ollama` (the legacy `OLLAMA` environment variable is also supported), and ensure Ollama is running. A custom `Ollama` client can be passed in the provider-specific `ollama` option.

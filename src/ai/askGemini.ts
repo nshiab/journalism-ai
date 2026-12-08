@@ -4,13 +4,14 @@ import process from "node:process";
 import {
   type ContentListUnion,
   type GenerateContentParameters,
-  GoogleGenAI,
+  type GoogleGenAI,
   HarmBlockThreshold,
   HarmCategory,
   type SafetySetting,
   ThinkingLevel,
 } from "@google/genai";
 import { initCache, readAndProcessCache, writeCache } from "./helpers/cache.ts";
+import createGeminiClient from "./helpers/createGeminiClient.ts";
 import estimateGeminiCost from "./helpers/estimateGeminiCost.ts";
 import { processResponse } from "./helpers/processResponse.ts";
 
@@ -39,6 +40,8 @@ export type AskGeminiOptions<ResponseValue = unknown> = NonNullable<
  *
  * **Authentication**: set `AI_KEY` (API key) or `AI_PROJECT` + `AI_LOCATION`
  * (Vertex AI) environment variables, or pass credentials directly via options.
+ * The Gemini Developer API defaults to `v1beta`. Set `GOOGLE_GENAI_API_VERSION`
+ * to choose another API version.
  *
  * **Caching**: the original model response is saved in `.journalism-cache`
  * before `processResponse` runs. The callback also runs on cache hits. If it
@@ -295,20 +298,20 @@ export default async function askGemini(
   // Auth
   let client: GoogleGenAI;
   if (options.vertex || options.apiKey || options.project || options.location) {
-    client = new GoogleGenAI({
+    client = createGeminiClient({
       apiKey: options.apiKey,
       vertexai: options.vertex,
       project: options.project,
       location: options.location,
     });
   } else if (process.env.AI_PROJECT && process.env.AI_LOCATION) {
-    client = new GoogleGenAI({
+    client = createGeminiClient({
       vertexai: true,
       project: process.env.AI_PROJECT,
       location: process.env.AI_LOCATION,
     });
   } else if (process.env.AI_KEY) {
-    client = new GoogleGenAI({
+    client = createGeminiClient({
       apiKey: process.env.AI_KEY,
     });
   } else {

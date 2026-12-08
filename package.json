@@ -39,7 +39,7 @@
     "major": "npm version major"
   },
   "dependencies": {
-    "@google/genai": "^2.28.0",
+    "@google/genai": "^3.8.0",
     "ollama": "^0.6.4",
     "zod": "^4.6.5"
   },

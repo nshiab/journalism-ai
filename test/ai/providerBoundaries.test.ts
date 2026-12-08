@@ -23,6 +23,7 @@ const geminiPayload = {
 };
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -55,6 +56,37 @@ function fakeOllama(content: string, requests: unknown[]) {
     },
   });
 }
+
+test.each([
+  { override: undefined, expected: "v1beta" },
+  { override: "v1", expected: "v1" },
+])("Gemini generation and embeddings use API version $expected", async ({ override, expected }) => {
+  vi.stubEnv("GOOGLE_GENAI_USE_ENTERPRISE", undefined);
+  vi.stubEnv("GOOGLE_GENAI_USE_VERTEXAI", undefined);
+  vi.stubEnv("GOOGLE_GENAI_API_VERSION", override);
+  const paths: string[] = [];
+  vi.stubGlobal("fetch", (input: string | URL | Request) => {
+    const path = new URL(input instanceof Request ? input.url : input).pathname;
+    paths.push(path);
+    const payload = path.endsWith(":batchEmbedContents")
+      ? { embeddings: [{ values: [1, 2] }] }
+      : geminiPayload;
+    return Promise.resolve(Response.json(payload));
+  });
+
+  await askGemini("generate", { ...geminiOptions, model: "gemini-flash-latest" });
+  await getEmbedding("embed", {
+    provider: "gemini",
+    apiKey: "test-key",
+    model: "gemini-embedding-001",
+    cache: false,
+  });
+
+  expect(paths).toEqual([
+    `/${expected}/models/gemini-flash-latest:generateContent`,
+    `/${expected}/models/gemini-embedding-001:batchEmbedContents`,
+  ]);
+});
 
 test("Gemini defaults to low thinking for Hydrogen and caches the selected level", async () => {
   const requests = mockGemini();
