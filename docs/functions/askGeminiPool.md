@@ -1,4 +1,4 @@
-[**Journalism AI v3.0.10**](../index.md)
+[**Journalism AI v3.0.11**](../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **askGeminiPool**\<`TResponse`\>(`requests`, `poolSize`, `poolOptions?`): `Promise`\<\{ `errors`: `object`[]; `results`: `object`[]; \}\>
 
-Defined in: [askGeminiPool.ts:146](https://github.com/nshiab/journalism-ai/blob/v3.0.10/src/ai/askGeminiPool.ts#L146)
+Defined in: [askGeminiPool.ts:146](https://github.com/nshiab/journalism-ai/blob/v3.0.11/src/ai/askGeminiPool.ts#L146)
 
 Processes multiple Gemini requests concurrently using a pool of workers. This function wraps [askGemini](askGemini.md) and manages parallel execution, retries, progress logging, and error handling for batch operations.
 

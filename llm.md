@@ -1,4 +1,4 @@
-**Journalism AI v3.0.10**
+**Journalism AI v3.0.11**
 
 ***
 
@@ -56,7 +56,7 @@ for development commands.
 
 > **askGemini**\<`ResponseValue`\>(`prompt`, `options?`): `Promise`\<\{ `durationMs`: `number`; `estimatedCost`: `number` \| `null`; `files`: `object`[]; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number`; `prompt`: `string`; `promptTokenCount`: `number`; `response`: `ResponseValue`; `safetyEnabled`: `boolean`; `systemPrompt`: `string` \| `null`; `thinkingLevel`: `"minimal"` \| `"low"` \| `"medium"` \| `"high"` \| `null`; `thoughts`: `string` \| `null`; `thoughtsTokenCount`: `number`; `tokensPerSecond`: `number` \| `null`; `totalTokens`: `number`; `webSearch`: `boolean`; \}\>
 
-Defined in: [askGemini.ts:182](https://github.com/nshiab/journalism-ai/blob/v3.0.10/src/ai/askGemini.ts#L182)
+Defined in: [askGemini.ts:182](https://github.com/nshiab/journalism-ai/blob/v3.0.11/src/ai/askGemini.ts#L182)
 
 Interacts with Google's Gemini models to perform a wide range of tasks,
 from answering questions to analyzing multimedia content.
@@ -316,7 +316,7 @@ console.log(result.response);
 
 > **askGeminiPool**\<`TResponse`\>(`requests`, `poolSize`, `poolOptions?`): `Promise`\<\{ `errors`: `object`[]; `results`: `object`[]; \}\>
 
-Defined in: [askGeminiPool.ts:146](https://github.com/nshiab/journalism-ai/blob/v3.0.10/src/ai/askGeminiPool.ts#L146)
+Defined in: [askGeminiPool.ts:146](https://github.com/nshiab/journalism-ai/blob/v3.0.11/src/ai/askGeminiPool.ts#L146)
 
 Processes multiple Gemini requests concurrently using a pool of workers. This function wraps [askGemini](#askgemini) and manages parallel execution, retries, progress logging, and error handling for batch operations.
 
@@ -483,7 +483,7 @@ for (const r of results) {
 
 > **askOllama**\<`TResponse`\>(`prompt`, `options?`): `Promise`\<\{ `contextWindow`: `number` \| `null`; `durationMs`: `number`; `files`: `object`[]; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number`; `prompt`: `string`; `promptTokenCount`: `number`; `response`: `TResponse`; `systemPrompt`: `string` \| `null`; `temperature`: `number`; `thinkingLevel`: `boolean` \| `"low"` \| `"medium"` \| `"high"` \| `null`; `thoughts`: `string` \| `null`; `tokensPerSecond`: `number` \| `null`; `totalTokens`: `number`; \}\>
 
-Defined in: [askOllama.ts:107](https://github.com/nshiab/journalism-ai/blob/v3.0.10/src/ai/askOllama.ts#L107)
+Defined in: [askOllama.ts:107](https://github.com/nshiab/journalism-ai/blob/v3.0.11/src/ai/askOllama.ts#L107)
 
 Interacts with a local Ollama model to perform a wide range of tasks.
 
@@ -642,7 +642,7 @@ console.log(`${result.totalTokens} tokens in ${result.durationMs}ms`);
 
 > **getEmbedding**(`text`, `options?`): `Promise`\<`number`[]\>
 
-Defined in: [getEmbedding.ts:107](https://github.com/nshiab/journalism-ai/blob/v3.0.10/src/ai/getEmbedding.ts#L107)
+Defined in: [getEmbedding.ts:107](https://github.com/nshiab/journalism-ai/blob/v3.0.11/src/ai/getEmbedding.ts#L107)
 
 Generates a numerical embedding (vector representation) for a given text string. Embeddings are crucial for various natural language processing (NLP) tasks, including semantic search, text classification, clustering, and anomaly detection, as they allow text to be processed and compared mathematically.
 
@@ -1140,7 +1140,7 @@ const embedding = await getEmbedding("Local reporting matters.", {
 
 > **getEmbeddingIdentity**(`options?`, `environment?`): \{ `backend`: `"gemini-api"`; `model`: `string`; `provider`: `"gemini"`; `schemaVersion`: `2`; \} \| \{ `backend`: `"vertex"`; `location?`: `string`; `model`: `string`; `project?`: `string`; `provider`: `"gemini"`; `schemaVersion`: `2`; \} \| \{ `backend`: `"ollama"`; `contextWindow?`: `number`; `endpoint`: `string`; `model`: `string`; `provider`: `"ollama"`; `schemaVersion`: `2`; \}
 
-Defined in: [embeddingOptions.ts:395](https://github.com/nshiab/journalism-ai/blob/v3.0.10/src/ai/embeddingOptions.ts#L395)
+Defined in: [embeddingOptions.ts:395](https://github.com/nshiab/journalism-ai/blob/v3.0.11/src/ai/embeddingOptions.ts#L395)
 
 Returns the canonical, non-secret identity for an embedding request.
 Downstream persisted data can compare this value to decide whether vectors

@@ -1,4 +1,4 @@
-[**Journalism AI v3.0.10**](../index.md)
+[**Journalism AI v3.0.11**](../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **askOllama**\<`TResponse`\>(`prompt`, `options?`): `Promise`\<\{ `contextWindow`: `number` \| `null`; `durationMs`: `number`; `files`: `object`[]; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number`; `prompt`: `string`; `promptTokenCount`: `number`; `response`: `TResponse`; `systemPrompt`: `string` \| `null`; `temperature`: `number`; `thinkingLevel`: `boolean` \| `"low"` \| `"medium"` \| `"high"` \| `null`; `thoughts`: `string` \| `null`; `tokensPerSecond`: `number` \| `null`; `totalTokens`: `number`; \}\>
 
-Defined in: [askOllama.ts:107](https://github.com/nshiab/journalism-ai/blob/v3.0.10/src/ai/askOllama.ts#L107)
+Defined in: [askOllama.ts:107](https://github.com/nshiab/journalism-ai/blob/v3.0.11/src/ai/askOllama.ts#L107)
 
 Interacts with a local Ollama model to perform a wide range of tasks.
 
