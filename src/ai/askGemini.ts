@@ -13,6 +13,7 @@ import {
 import { initCache, readAndProcessCache, writeCache } from "./helpers/cache.ts";
 import estimateGeminiCost from "./helpers/estimateGeminiCost.ts";
 import { processResponse } from "./helpers/processResponse.ts";
+import readVertexCredentials from "./helpers/readVertexCredentials.ts";
 
 /** A file entry passed to {@link askGemini} via the `files` option.
  * @inline
@@ -44,6 +45,7 @@ export type AskGeminiOptions<ResponseValue = unknown> = NonNullable<
  * **Caching**: the original model response is saved in `.journalism-cache`
  * before `processResponse` runs. The callback also runs on cache hits. If it
  * throws or rejects, the error propagates and the original response stays cached.
+ * Explicit Vertex AI service accounts use separate cache entries per account and deployment.
  * Set `cache: false` to disable caching.
  *
  * **File handling**: pass files via `files: [{ path, type }]`. Attach local files,
@@ -82,8 +84,10 @@ export type AskGeminiOptions<ResponseValue = unknown> = NonNullable<
  * // Vertex AI.
  * const vertexResponse = await askGemini("What is the capital of France?", {
  *   vertex: true,
+ *   model: "gemini-3.5-flash",
  *   project: "your_project_id",
  *   location: "us-central1",
+ *   credentials: "./vertex-service-account.json",
  * });
  * ```
  *
@@ -181,6 +185,12 @@ export default function askGemini<ResponseValue = unknown>(
     systemPrompt?: string;
     model?: string;
     apiKey?: string;
+    /**
+     * Selects Vertex AI using a service-account JSON file path or email and private key.
+     * Requires a project and location, either in the options or in the environment.
+     * Cannot be combined with `apiKey` or `vertex: false`.
+     */
+    credentials?: { email: string; privateKey: string } | string;
     vertex?: boolean;
     project?: string;
     location?: string;
@@ -256,7 +266,14 @@ export default async function askGemini(
   options: AskGeminiOptions = {},
 ): Promise<GeminiDetailedResponse> {
   const start = Date.now();
+  if (
+    options.credentials !== undefined &&
+    (options.apiKey !== undefined || options.vertex === false)
+  ) {
+    throw new Error("Vertex AI credentials cannot be combined with apiKey or vertex: false.");
+  }
   const usesVertexAI =
+    options.credentials !== undefined ||
     options.vertex === true ||
     (!options.apiKey &&
       !options.project &&
@@ -295,7 +312,22 @@ export default async function askGemini(
 
   // Auth
   let client: GoogleGenAI;
-  if (options.vertex || options.apiKey || options.project || options.location) {
+  let vertexCacheScope: { account: string; project: string; location: string } | undefined;
+  if (options.credentials !== undefined) {
+    const project = options.project ?? process.env.AI_PROJECT;
+    const location = options.location ?? process.env.AI_LOCATION;
+    if (!project || !location) {
+      throw new Error("Vertex AI credentials require a project and location.");
+    }
+    const credentials = await readVertexCredentials(options.credentials);
+    client = new GoogleGenAI({
+      vertexai: true,
+      project,
+      location,
+      googleAuthOptions: { credentials },
+    });
+    vertexCacheScope = { account: credentials.client_email, project, location };
+  } else if (options.vertex || options.apiKey || options.project || options.location) {
     client = new GoogleGenAI({
       apiKey: options.apiKey,
       vertexai: options.vertex,
@@ -425,6 +457,7 @@ export default async function askGemini(
           ...params,
           // An explicit undefined still replaces a default during the shallow merge.
           geminiParameters: overrides && Object.entries(overrides),
+          vertexCacheScope,
         })
       : null;
   if (cacheFiles) {

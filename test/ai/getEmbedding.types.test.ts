@@ -14,6 +14,12 @@ test("embedding options are provider-aware at compile time", () => {
       project: "project",
       location: "location",
     },
+    { provider: "gemini", vertex: true, credentials: "./vertex-service-account.json" },
+    {
+      provider: "gemini",
+      vertex: true,
+      credentials: { email: "account", privateKey: "private-key" },
+    },
     {
       provider: "ollama",
       model: "ollama-model",
@@ -24,6 +30,9 @@ test("embedding options are provider-aware at compile time", () => {
 
   expectTypeOf(validOptions).toExtend<GetEmbeddingOptions[]>();
   expectTypeOf<{ model: string; apiKey: string }>().not.toExtend<GetEmbeddingOptions>();
+  expectTypeOf<{ credentials: string }>().not.toExtend<GetEmbeddingOptions>();
+  expectTypeOf<{ provider: "gemini"; credentials: string }>().not.toExtend<GetEmbeddingOptions>();
+  expectTypeOf<{ provider: "ollama"; credentials: string }>().not.toExtend<GetEmbeddingOptions>();
   expectTypeOf<{
     provider: "gemini";
     model: string;
@@ -42,5 +51,5 @@ test("embedding options are provider-aware at compile time", () => {
   }>().not.toExtend<GetEmbeddingOptions>();
   expectTypeOf<{ model: string; ollama: true }>().not.toExtend<GetEmbeddingOptions>();
 
-  if (validOptions.length !== 4) throw new Error("Invalid type fixture");
+  if (validOptions.length !== 6) throw new Error("Invalid type fixture");
 });

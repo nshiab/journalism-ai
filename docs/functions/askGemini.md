@@ -8,7 +8,7 @@
 
 > **askGemini**\<`ResponseValue`\>(`prompt`, `options?`): `Promise`\<\{ `durationMs`: `number`; `estimatedCost`: `number` \| `null`; `files`: `object`[]; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number`; `prompt`: `string`; `promptTokenCount`: `number`; `response`: `ResponseValue`; `safetyEnabled`: `boolean`; `systemPrompt`: `string` \| `null`; `thinkingLevel`: `"minimal"` \| `"low"` \| `"medium"` \| `"high"` \| `null`; `thoughts`: `string` \| `null`; `thoughtsTokenCount`: `number`; `tokensPerSecond`: `number` \| `null`; `totalTokens`: `number`; `webSearch`: `boolean`; \}\>
 
-Defined in: [askGemini.ts:178](https://github.com/nshiab/journalism-ai/blob/v3.0.10/src/ai/askGemini.ts#L178)
+Defined in: [askGemini.ts:182](https://github.com/nshiab/journalism-ai/blob/v3.0.10/src/ai/askGemini.ts#L182)
 
 Interacts with Google's Gemini models to perform a wide range of tasks,
 from answering questions to analyzing multimedia content.
@@ -20,6 +20,7 @@ The Gemini Developer API defaults to `v1`.
 **Caching**: the original model response is saved in `.journalism-cache`
 before `processResponse` runs. The callback also runs on cache hits. If it
 throws or rejects, the error propagates and the original response stays cached.
+Explicit Vertex AI service accounts use separate cache entries per account and deployment.
 Set `cache: false` to disable caching.
 
 **File handling**: pass files via `files: [{ path, type }]`. Attach local files,
@@ -70,6 +71,14 @@ API key; defaults to `AI_KEY` env var.
 `boolean`
 
 Cache the original model response before calling `processResponse`. Defaults to true.
+
+#### credentials?
+
+`string` \| \{ `email`: `string`; `privateKey`: `string`; \}
+
+Selects Vertex AI using a service-account JSON file path or email and private key.
+Requires a project and location, either in the options or in the environment.
+Cannot be combined with `apiKey` or `vertex: false`.
 
 #### files?
 
@@ -184,8 +193,10 @@ const response = await askGemini("What is the capital of France?", {
 // Vertex AI.
 const vertexResponse = await askGemini("What is the capital of France?", {
   vertex: true,
+  model: "gemini-3.5-flash",
   project: "your_project_id",
   location: "us-central1",
+  credentials: "./vertex-service-account.json",
 });
 ```
 

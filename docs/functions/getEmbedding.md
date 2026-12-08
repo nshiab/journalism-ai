@@ -8,7 +8,7 @@
 
 > **getEmbedding**(`text`, `options?`): `Promise`\<`number`[]\>
 
-Defined in: [getEmbedding.ts:104](https://github.com/nshiab/journalism-ai/blob/v3.0.10/src/ai/getEmbedding.ts#L104)
+Defined in: [getEmbedding.ts:107](https://github.com/nshiab/journalism-ai/blob/v3.0.10/src/ai/getEmbedding.ts#L107)
 
 Generates a numerical embedding (vector representation) for a given text string. Embeddings are crucial for various natural language processing (NLP) tasks, including semantic search, text classification, clustering, and anomaly detection, as they allow text to be processed and compared mathematically.
 
@@ -22,12 +22,13 @@ The Gemini Developer API defaults to `v1`.
 To use a local model with Ollama, pass `provider: "ollama"`, or set `AI_EMBEDDINGS_PROVIDER=ollama` (the legacy `OLLAMA` environment variable is also supported), and ensure Ollama is running. A custom `Ollama` client can be passed in the provider-specific `ollama` option.
 
 **Caching**:
-Responses are cached by default in a local `.journalism-cache` directory. If the same request is made again, the cached response will be returned, avoiding redundant API calls. Set `cache` to `false` to disable caching. Remember to add `.journalism-cache` to your `.gitignore` file.
+Responses are cached by default in a local `.journalism-cache` directory. If the same request is made again, the cached response will be returned, avoiding redundant API calls. Explicit Vertex AI service accounts use separate cache entries per account and deployment. Set `cache` to `false` to disable caching. Remember to add `.journalism-cache` to your `.gitignore` file.
 
 **Options:**
 - `provider`: Explicitly selects Gemini/Vertex or Ollama. When omitted, `AI_EMBEDDINGS_PROVIDER` is used, then the legacy `OLLAMA` fallback, then Gemini.
 - `model`: The specific embedding model to use (e.g., 'text-embedding-004'). Defaults to the `AI_EMBEDDINGS_MODEL` environment variable.
 - `apiKey`: Your Gemini API or Vertex Express Mode API key. Defaults to the `AI_KEY` environment variable.
+- `credentials`: For Vertex AI with `provider: "gemini"` and `vertex: true`, pass a service-account JSON file path or an object with `email` and `privateKey`. Requires a project and location and cannot be combined with `apiKey`.
 - `vertex`: If `true`, explicitly selects the Vertex AI backend for the Google provider.
 - `project`: Your Google Cloud project ID for Vertex AI. Defaults to the `AI_PROJECT` environment variable.
 - `location`: The Google Cloud location for your Vertex AI project. Defaults to the `AI_LOCATION` environment variable.
@@ -47,13 +48,13 @@ The input text string for which to generate the embedding.
 
 ### options?
 
-\{ `apiKey?`: `string`; `beforeRequest?`: () => `void` \| `Promise`\<`void`\>; `cache?`: `boolean`; `contextWindow?`: `undefined`; `location?`: `undefined`; `model?`: `string`; `ollama?`: `undefined`; `project?`: `undefined`; `provider`: `"gemini"`; `verbose?`: `boolean`; `vertex?`: `false`; \} \| \{ `apiKey?`: `string`; `beforeRequest?`: () => `void` \| `Promise`\<`void`\>; `cache?`: `boolean`; `contextWindow?`: `undefined`; `location?`: `string`; `model?`: `string`; `ollama?`: `undefined`; `project?`: `string`; `provider`: `"gemini"`; `verbose?`: `boolean`; `vertex`: `true`; \} \| \{ `apiKey?`: `undefined`; `beforeRequest?`: () => `void` \| `Promise`\<`void`\>; `cache?`: `boolean`; `contextWindow?`: `number`; `location?`: `undefined`; `model?`: `string`; `ollama?`: \{ `embeddingEndpoint?`: `string`; `embed`(`request`): `Promise`\<\{ `embeddings`: `number`[][]; \}\>; \}; `project?`: `undefined`; `provider`: `"ollama"`; `verbose?`: `boolean`; `vertex?`: `undefined`; \} \| \{ `apiKey?`: `undefined`; `beforeRequest?`: () => `void` \| `Promise`\<`void`\>; `cache?`: `boolean`; `contextWindow?`: `undefined`; `location?`: `undefined`; `model?`: `string`; `ollama?`: `undefined`; `project?`: `undefined`; `provider?`: `undefined`; `verbose?`: `boolean`; `vertex?`: `undefined`; \} = `{}`
+\{ `apiKey?`: `string`; `beforeRequest?`: () => `void` \| `Promise`\<`void`\>; `cache?`: `boolean`; `contextWindow?`: `undefined`; `credentials?`: `undefined`; `location?`: `undefined`; `model?`: `string`; `ollama?`: `undefined`; `project?`: `undefined`; `provider`: `"gemini"`; `verbose?`: `boolean`; `vertex?`: `false`; \} \| \{ `apiKey?`: `string`; `beforeRequest?`: () => `void` \| `Promise`\<`void`\>; `cache?`: `boolean`; `contextWindow?`: `undefined`; `credentials?`: `string` \| \{ `email`: `string`; `privateKey`: `string`; \}; `location?`: `string`; `model?`: `string`; `ollama?`: `undefined`; `project?`: `string`; `provider`: `"gemini"`; `verbose?`: `boolean`; `vertex`: `true`; \} \| \{ `apiKey?`: `undefined`; `beforeRequest?`: () => `void` \| `Promise`\<`void`\>; `cache?`: `boolean`; `contextWindow?`: `number`; `credentials?`: `undefined`; `location?`: `undefined`; `model?`: `string`; `ollama?`: \{ `embeddingEndpoint?`: `string`; `embed`(`request`): `Promise`\<\{ `embeddings`: `number`[][]; \}\>; \}; `project?`: `undefined`; `provider`: `"ollama"`; `verbose?`: `boolean`; `vertex?`: `undefined`; \} \| \{ `apiKey?`: `undefined`; `beforeRequest?`: () => `void` \| `Promise`\<`void`\>; `cache?`: `boolean`; `contextWindow?`: `undefined`; `credentials?`: `undefined`; `location?`: `undefined`; `model?`: `string`; `ollama?`: `undefined`; `project?`: `undefined`; `provider?`: `undefined`; `verbose?`: `boolean`; `vertex?`: `undefined`; \} = `{}`
 
 Configuration options for the embedding generation.
 
 #### Type Literal
 
-\{ `apiKey?`: `string`; `beforeRequest?`: () => `void` \| `Promise`\<`void`\>; `cache?`: `boolean`; `contextWindow?`: `undefined`; `location?`: `undefined`; `model?`: `string`; `ollama?`: `undefined`; `project?`: `undefined`; `provider`: `"gemini"`; `verbose?`: `boolean`; `vertex?`: `false`; \}
+\{ `apiKey?`: `string`; `beforeRequest?`: () => `void` \| `Promise`\<`void`\>; `cache?`: `boolean`; `contextWindow?`: `undefined`; `credentials?`: `undefined`; `location?`: `undefined`; `model?`: `string`; `ollama?`: `undefined`; `project?`: `undefined`; `provider`: `"gemini"`; `verbose?`: `boolean`; `vertex?`: `false`; \}
 
 Configuration options for the embedding generation.
 
@@ -92,6 +93,12 @@ Whether to persist and reuse the embedding response. Defaults to `true`.
 `undefined`
 
 Ollama context windows are not valid for the Gemini API.
+
+##### credentials?
+
+`undefined`
+
+Service-account credentials require Vertex AI.
 
 ##### location?
 
@@ -139,7 +146,7 @@ Keeps the request on the Gemini API rather than Vertex AI.
 
 #### Type Literal
 
-\{ `apiKey?`: `string`; `beforeRequest?`: () => `void` \| `Promise`\<`void`\>; `cache?`: `boolean`; `contextWindow?`: `undefined`; `location?`: `string`; `model?`: `string`; `ollama?`: `undefined`; `project?`: `string`; `provider`: `"gemini"`; `verbose?`: `boolean`; `vertex`: `true`; \}
+\{ `apiKey?`: `string`; `beforeRequest?`: () => `void` \| `Promise`\<`void`\>; `cache?`: `boolean`; `contextWindow?`: `undefined`; `credentials?`: `string` \| \{ `email`: `string`; `privateKey`: `string`; \}; `location?`: `string`; `model?`: `string`; `ollama?`: `undefined`; `project?`: `string`; `provider`: `"gemini"`; `verbose?`: `boolean`; `vertex`: `true`; \}
 
 Configuration options for the embedding generation.
 
@@ -178,6 +185,12 @@ Whether to persist and reuse the embedding response. Defaults to `true`.
 `undefined`
 
 Ollama context windows are not valid for Vertex AI.
+
+##### credentials?
+
+`string` \| \{ `email`: `string`; `privateKey`: `string`; \}
+
+Optional service-account JSON file path or email and private key. Use without an API key.
 
 ##### location?
 
@@ -225,7 +238,7 @@ Selects the Vertex AI backend.
 
 #### Type Literal
 
-\{ `apiKey?`: `undefined`; `beforeRequest?`: () => `void` \| `Promise`\<`void`\>; `cache?`: `boolean`; `contextWindow?`: `number`; `location?`: `undefined`; `model?`: `string`; `ollama?`: \{ `embeddingEndpoint?`: `string`; `embed`(`request`): `Promise`\<\{ `embeddings`: `number`[][]; \}\>; \}; `project?`: `undefined`; `provider`: `"ollama"`; `verbose?`: `boolean`; `vertex?`: `undefined`; \}
+\{ `apiKey?`: `undefined`; `beforeRequest?`: () => `void` \| `Promise`\<`void`\>; `cache?`: `boolean`; `contextWindow?`: `number`; `credentials?`: `undefined`; `location?`: `undefined`; `model?`: `string`; `ollama?`: \{ `embeddingEndpoint?`: `string`; `embed`(`request`): `Promise`\<\{ `embeddings`: `number`[][]; \}\>; \}; `project?`: `undefined`; `provider`: `"ollama"`; `verbose?`: `boolean`; `vertex?`: `undefined`; \}
 
 Configuration options for the embedding generation.
 
@@ -264,6 +277,12 @@ Whether to persist and reuse the embedding response. Defaults to `true`.
 `number`
 
 The model context-window size sent to Ollama.
+
+##### credentials?
+
+`undefined`
+
+Google service-account credentials are not valid for Ollama.
 
 ##### location?
 
@@ -324,7 +343,7 @@ Vertex selection is not valid for Ollama.
 
 #### Type Literal
 
-\{ `apiKey?`: `undefined`; `beforeRequest?`: () => `void` \| `Promise`\<`void`\>; `cache?`: `boolean`; `contextWindow?`: `undefined`; `location?`: `undefined`; `model?`: `string`; `ollama?`: `undefined`; `project?`: `undefined`; `provider?`: `undefined`; `verbose?`: `boolean`; `vertex?`: `undefined`; \}
+\{ `apiKey?`: `undefined`; `beforeRequest?`: () => `void` \| `Promise`\<`void`\>; `cache?`: `boolean`; `contextWindow?`: `undefined`; `credentials?`: `undefined`; `location?`: `undefined`; `model?`: `string`; `ollama?`: `undefined`; `project?`: `undefined`; `provider?`: `undefined`; `verbose?`: `boolean`; `vertex?`: `undefined`; \}
 
 Configuration options for the embedding generation.
 
@@ -363,6 +382,12 @@ Whether to persist and reuse the embedding response. Defaults to `true`.
 `undefined`
 
 Provider-specific semantic options require an explicit provider.
+
+##### credentials?
+
+`undefined`
+
+Service-account credentials require explicit Vertex AI selection.
 
 ##### location?
 
@@ -438,13 +463,14 @@ console.log(customEmbedding);
 ```
 
 ```ts
-// Explicit Vertex AI usage.
+// Explicit Vertex AI usage with a service-account file.
 const vertexEmbedding = await getEmbedding("Local reporting matters.", {
   provider: "gemini",
   vertex: true,
   model: "text-embedding-004",
   project: "your-project",
   location: "northamerica-northeast1",
+  credentials: "./vertex-service-account.json",
 });
 ```
 

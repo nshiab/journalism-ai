@@ -8,7 +8,7 @@
 
 > **askGeminiPool**\<`TResponse`\>(`requests`, `poolSize`, `poolOptions?`): `Promise`\<\{ `errors`: `object`[]; `results`: `object`[]; \}\>
 
-Defined in: [askGeminiPool.ts:134](https://github.com/nshiab/journalism-ai/blob/v3.0.10/src/ai/askGeminiPool.ts#L134)
+Defined in: [askGeminiPool.ts:146](https://github.com/nshiab/journalism-ai/blob/v3.0.10/src/ai/askGeminiPool.ts#L146)
 
 Processes multiple Gemini requests concurrently using a pool of workers. This function wraps [askGemini](askGemini.md) and manages parallel execution, retries, progress logging, and error handling for batch operations.
 
@@ -76,7 +76,7 @@ A function that receives the error and returns whether the request should be ret
 
 `Promise`\<\{ `errors`: `object`[]; `results`: `object`[]; \}\>
 
-A Promise that resolves to an object with `results` (successful responses with their index and request) and `errors` (failed requests with their index, request, and error), both sorted by original index.
+A Promise that resolves to an object with `results` (successful responses with their index and request) and `errors` (failed requests with their index, request, and error), both sorted by original index. Returned requests omit any service-account `credentials`.
 
 ## Examples
 

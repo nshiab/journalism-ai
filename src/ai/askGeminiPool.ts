@@ -3,6 +3,10 @@ import sleep from "./helpers/sleep.ts";
 
 /** @inline */
 type AskGeminiPoolRequest<TResponse> = Parameters<typeof askGeminiPool<TResponse>>[0][number];
+/** @inline */
+type ReturnedGeminiRequest<TResponse> = Omit<AskGeminiPoolRequest<TResponse>, "options"> & {
+  options?: Omit<AskGeminiOptions<TResponse>, "processResponse" | "credentials">;
+};
 type AskGeminiPoolOptions = NonNullable<Parameters<typeof askGeminiPool>[2]>;
 type AskGeminiPoolResult<TResponse> = Awaited<ReturnType<typeof askGeminiPool<TResponse>>>;
 
@@ -10,6 +14,14 @@ type AskGeminiExecutor<TResponse> = (
   prompt: string,
   options: AskGeminiOptions<TResponse>,
 ) => Promise<GeminiDetailedResponse<TResponse>>;
+
+function withoutCredentials<TResponse>(
+  request: AskGeminiPoolRequest<TResponse>,
+): ReturnedGeminiRequest<TResponse> {
+  if (request.options?.credentials === undefined) return request;
+  const { credentials: _credentials, ...options } = request.options;
+  return { ...request, options };
+}
 
 /**
  * Processes multiple Gemini requests concurrently using a pool of workers. This function wraps {@link askGemini} and manages parallel execution, retries, progress logging, and error handling for batch operations.
@@ -127,7 +139,7 @@ type AskGeminiExecutor<TResponse> = (
  *   @param poolOptions.retry - The maximum number of retry attempts for a failed request. Defaults to `0` (no retries).
  *   @param poolOptions.retryCheck - A function that receives the error and returns whether the request should be retried. If not provided, all failed requests are retried up to the `retry` limit.
  *   @param poolOptions.minRequestDurationMs - A minimum duration in milliseconds for each request. If a request completes faster, the worker will wait before picking up the next one. Useful for rate limiting.
- * @returns A Promise that resolves to an object with `results` (successful responses with their index and request) and `errors` (failed requests with their index, request, and error), both sorted by original index.
+ * @returns A Promise that resolves to an object with `results` (successful responses with their index and request) and `errors` (failed requests with their index, request, and error), both sorted by original index. Returned requests omit any service-account `credentials`.
  *
  * @category AI
  */
@@ -152,12 +164,12 @@ export default function askGeminiPool<TResponse = unknown>(
 ): Promise<{
   results: {
     index: number;
-    request: AskGeminiPoolRequest<TResponse>;
+    request: ReturnedGeminiRequest<TResponse>;
     result: GeminiDetailedResponse<TResponse>;
   }[];
   errors: {
     index: number;
-    request: AskGeminiPoolRequest<TResponse>;
+    request: ReturnedGeminiRequest<TResponse>;
     error: unknown;
   }[];
 }>;
@@ -199,7 +211,7 @@ export async function runAskGeminiPool<TResponse = unknown>(
           ...req.options,
           processResponse: req.processResponse,
         });
-        results.push({ index, request: req, result });
+        results.push({ index, request: withoutCredentials(req), result });
         completed++;
         activeWorkers--;
 
@@ -234,7 +246,7 @@ export async function runAskGeminiPool<TResponse = unknown>(
           }
         } else {
           // Max retries exceeded, store the error
-          errors.push({ index, request: req, error });
+          errors.push({ index, request: withoutCredentials(req), error });
           completed++;
 
           if (poolOptions.logProgress) {
