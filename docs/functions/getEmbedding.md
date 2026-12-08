@@ -1,4 +1,4 @@
-[**Journalism AI v3.0.9**](../index.md)
+[**Journalism AI v3.0.10**](../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **getEmbedding**(`text`, `options?`): `Promise`\<`number`[]\>
 
-Defined in: [getEmbedding.ts:104](https://github.com/nshiab/journalism-ai/blob/v3.0.9/src/ai/getEmbedding.ts#L104)
+Defined in: [getEmbedding.ts:104](https://github.com/nshiab/journalism-ai/blob/v3.0.10/src/ai/getEmbedding.ts#L104)
 
 Generates a numerical embedding (vector representation) for a given text string. Embeddings are crucial for various natural language processing (NLP) tasks, including semantic search, text classification, clustering, and anomaly detection, as they allow text to be processed and compared mathematically.
 
