@@ -2,91 +2,84 @@ import process from "node:process";
 
 const EMBEDDING_IDENTITY_SCHEMA_VERSION = 2;
 
-/** The service family used to generate an embedding.
+/**
+ * Provider-specific settings for embedding requests. Omit the provider to use
+ * environment variables, or select the Gemini API, Vertex AI or Ollama.
  * @inline
  */
-export type EmbeddingProvider = "gemini" | "ollama";
+export type EmbeddingProviderOptions =
+  | {
+      /** Omit the provider to use environment variables. */
+      provider?: never;
+      vertex?: never;
+      apiKey?: never;
+      credentials?: never;
+      project?: never;
+      location?: never;
+      ollama?: never;
+      contextWindow?: never;
+    }
+  | {
+      provider: "gemini";
+      vertex?: false;
+      /** Gemini API key. Defaults to `AI_KEY`. */
+      apiKey?: string;
+      credentials?: never;
+      project?: never;
+      location?: never;
+      ollama?: never;
+      contextWindow?: never;
+    }
+  | {
+      provider: "gemini";
+      vertex: true;
+      /** Vertex Express Mode API key. */
+      apiKey?: string;
+      /** Service-account JSON path or credentials. Use without an API key. */
+      credentials?: { email: string; privateKey: string } | string;
+      /** Defaults to `AI_PROJECT`. */
+      project?: string;
+      /** Defaults to `AI_LOCATION`. */
+      location?: string;
+      ollama?: never;
+      contextWindow?: never;
+    }
+  | {
+      provider: "ollama";
+      /** Custom Ollama client. */
+      ollama?: {
+        /** Non-secret endpoint for custom adapters. */
+        embeddingEndpoint?: string;
+        /** For media, adapters receive base64 in `input.image` or `input.audio`. */
+        embed(request: {
+          model: string;
+          input: string;
+          options?: { num_ctx?: number };
+        }): Promise<{ embeddings: number[][] }>;
+      };
+      /** Context-window size sent to Ollama. */
+      contextWindow?: number;
+      apiKey?: never;
+      credentials?: never;
+      vertex?: never;
+      project?: never;
+      location?: never;
+    };
 
-/** The resolved service backend used to generate an embedding.
- * @inline
- */
-export type EmbeddingBackend = "gemini-api" | "vertex" | "ollama";
-
-/** Options shared by every embedding provider.
- * @inline
- */
-export interface EmbeddingCommonOptions {
-  /** The embedding model. Defaults to `AI_EMBEDDINGS_MODEL`. */
-  model?: string;
-  /** Whether to persist and reuse the embedding response. Defaults to `true`. */
-  cache?: boolean;
-  /** Whether to log request and timing information. */
-  verbose?: boolean;
-  /**
-   * Awaits caller-controlled pacing immediately before an uncached provider
-   * request. Cache hits skip this hook. Throwing prevents dispatch and caching.
-   * The hook is excluded from embedding identity and cache keys.
-   *
-   * @example
-   * ```ts
-   * const options = {
-   *   beforeRequest: async () => {
-   *     await new Promise((resolve) => setTimeout(resolve, 100));
-   *   },
-   * };
-   * ```
-   */
-  beforeRequest?: () => Promise<void> | void;
-}
-
-/** Options that explicitly select the Gemini API.
- * @inline
- */
-export interface GeminiEmbeddingOptions extends EmbeddingCommonOptions {
-  /** Explicitly selects the Google embedding provider. */
-  provider: "gemini";
-  /** Keeps the request on the Gemini API rather than Vertex AI. */
-  vertex?: false;
-  /** Gemini API key. Defaults to `AI_KEY`. */
-  apiKey?: string;
-  /** Service-account credentials require Vertex AI. */
-  credentials?: never;
-  /** Vertex projects are not valid for the Gemini API. */
-  project?: never;
-  /** Vertex locations are not valid for the Gemini API. */
-  location?: never;
-  /** Ollama clients are not valid for the Gemini API. */
-  ollama?: never;
-  /** Ollama context windows are not valid for the Gemini API. */
-  contextWindow?: never;
-}
-
-/** Options that explicitly select Vertex AI.
- * @inline
- */
-export interface VertexEmbeddingOptions extends EmbeddingCommonOptions {
-  /** Explicitly selects the Google embedding provider. */
-  provider: "gemini";
-  /** Selects the Vertex AI backend. */
-  vertex: true;
-  /** Vertex Express Mode API key. */
-  apiKey?: string;
-  /** Optional service-account JSON file path or email and private key. Use without an API key. */
-  credentials?: { email: string; privateKey: string } | string;
-  /** Google Cloud project. Defaults to `AI_PROJECT`. */
-  project?: string;
-  /** Google Cloud location. Defaults to `AI_LOCATION`. */
-  location?: string;
-  /** Ollama clients are not valid for Vertex AI. */
-  ollama?: never;
-  /** Ollama context windows are not valid for Vertex AI. */
-  contextWindow?: never;
-}
+export type GetEmbeddingOptions = NonNullable<Parameters<typeof getEmbeddingIdentity>[0]>;
+export type GeminiEmbeddingOptions = Extract<
+  GetEmbeddingOptions,
+  { provider: "gemini"; vertex?: false }
+>;
+export type VertexEmbeddingOptions = Extract<GetEmbeddingOptions, { vertex: true }>;
+export type EmbeddingProvider = NonNullable<GetEmbeddingOptions["provider"]>;
+type EmbeddingEnvironment = Record<string, string | undefined>;
+type EmbeddingIdentity = ReturnType<typeof getEmbeddingIdentity>;
 
 /** Minimal Ollama client contract used for embedding requests.
  * @inline
  */
-export interface OllamaEmbeddingClient {
+export interface OllamaEmbeddingClient<Input = string> {
   /**
    * Non-secret deployment endpoint for custom adapters that are not instances
    * of the Ollama SDK client.
@@ -95,130 +88,13 @@ export interface OllamaEmbeddingClient {
   /** Sends an embedding request to Ollama. */
   embed(request: {
     model: string;
-    input: string;
+    input: Input;
     options?: { num_ctx?: number };
   }): Promise<{ embeddings: number[][] }>;
 }
 
-/** Options that explicitly select Ollama.
- * @inline
- */
-export interface OllamaEmbeddingOptions extends EmbeddingCommonOptions {
-  /** Explicitly selects Ollama. */
-  provider: "ollama";
-  /** A custom Ollama client. */
-  ollama?: OllamaEmbeddingClient;
-  /** The model context-window size sent to Ollama. */
-  contextWindow?: number;
-  /** Gemini and Vertex API keys are not valid for Ollama. */
-  apiKey?: never;
-  /** Google service-account credentials are not valid for Ollama. */
-  credentials?: never;
-  /** Vertex selection is not valid for Ollama. */
-  vertex?: never;
-  /** Vertex projects are not valid for Ollama. */
-  project?: never;
-  /** Vertex locations are not valid for Ollama. */
-  location?: never;
-}
-
-/**
- * Provider-independent options. The provider, backend, and credentials are
- * selected entirely from the environment.
- * @inline
- */
-export interface EnvironmentEmbeddingOptions extends EmbeddingCommonOptions {
-  /** Omit the discriminator to select the provider from the environment. */
-  provider?: never;
-  /** Direct credentials require an explicit provider. */
-  apiKey?: never;
-  /** Service-account credentials require explicit Vertex AI selection. */
-  credentials?: never;
-  /** Direct backend selection requires an explicit provider. */
-  vertex?: never;
-  /** Direct deployment selection requires an explicit provider. */
-  project?: never;
-  /** Direct deployment selection requires an explicit provider. */
-  location?: never;
-  /** Custom clients require an explicit provider. */
-  ollama?: never;
-  /** Provider-specific semantic options require an explicit provider. */
-  contextWindow?: never;
-}
-
-/** Exact provider-aware options accepted by {@link getEmbedding}.
- * @inline
- */
-export type GetEmbeddingOptions =
-  | EnvironmentEmbeddingOptions
-  | GeminiEmbeddingOptions
-  | VertexEmbeddingOptions
-  | OllamaEmbeddingOptions;
-
-/** Environment fields used when resolving an embedding request.
- * @inline
- */
-export type EmbeddingEnvironment = Record<string, string | undefined>;
-
-/** Fields shared by every canonical embedding identity.
- * @inline
- */
-export interface EmbeddingIdentityBase {
-  /** Cache-compatibility schema for the canonical identity. */
-  schemaVersion: 2;
-  /** Resolved embedding model. */
-  model: string;
-}
-
-/** Canonical identity for a Gemini API embedding vector space.
- * @inline
- */
-export interface GeminiEmbeddingIdentity extends EmbeddingIdentityBase {
-  /** Resolved provider. */
-  provider: "gemini";
-  /** Resolved Gemini API backend. */
-  backend: "gemini-api";
-}
-
-/** Canonical identity for a Vertex AI embedding vector space.
- * @inline
- */
-export interface VertexEmbeddingIdentity extends EmbeddingIdentityBase {
-  /** Resolved provider. */
-  provider: "gemini";
-  /** Resolved Vertex AI backend. */
-  backend: "vertex";
-  /** Resolved Google Cloud project, when configured. */
-  project?: string;
-  /** Resolved Google Cloud location, when configured. */
-  location?: string;
-}
-
-/** Canonical identity for an Ollama embedding vector space.
- * @inline
- */
-export interface OllamaEmbeddingIdentity extends EmbeddingIdentityBase {
-  /** Resolved provider. */
-  provider: "ollama";
-  /** Resolved Ollama backend. */
-  backend: "ollama";
-  /** Non-secret Ollama endpoint identity. */
-  endpoint: string;
-  /** Context-window size when explicitly configured. */
-  contextWindow?: number;
-}
-
-/**
- * Non-secret fields that determine whether two embedding requests share a
- * compatible vector space.
- * @inline
- */
-export type EmbeddingIdentity =
-  | GeminiEmbeddingIdentity
-  | VertexEmbeddingIdentity
-  | OllamaEmbeddingIdentity;
-
-type RuntimeEmbeddingOptions = EmbeddingCommonOptions & {
+type RuntimeEmbeddingOptions = {
+  model?: string;
   provider?: EmbeddingProvider;
   apiKey?: string;
   credentials?: VertexEmbeddingOptions["credentials"];
@@ -331,7 +207,7 @@ export function resolveEmbeddingRequest(
 
   if (provider === "ollama") {
     const customClient = isOllamaEmbeddingClient(options.ollama) ? options.ollama : undefined;
-    const identity: OllamaEmbeddingIdentity = {
+    const identity: EmbeddingIdentity = {
       schemaVersion: EMBEDDING_IDENTITY_SCHEMA_VERSION,
       provider,
       backend: "ollama",
@@ -350,7 +226,7 @@ export function resolveEmbeddingRequest(
   const apiKey = hasCredentials ? undefined : (options.apiKey ?? environment.AI_KEY);
 
   if (vertex) {
-    const identity: VertexEmbeddingIdentity = {
+    const identity: EmbeddingIdentity = {
       schemaVersion: EMBEDDING_IDENTITY_SCHEMA_VERSION,
       provider,
       backend: "vertex",
@@ -386,15 +262,53 @@ export function resolveEmbeddingRequest(
  * });
  * ```
  *
- * @param options Provider-aware embedding options.
+ * @param options The same options as {@link getEmbedding}.
  * @param environment Environment used to resolve omitted values.
  * @returns The canonical identity used by embedding caches.
  *
  * @category AI
  */
 export function getEmbeddingIdentity(
-  options: GetEmbeddingOptions = {},
-  environment: EmbeddingEnvironment = process.env,
-): EmbeddingIdentity {
+  options: {
+    /** Defaults to `AI_EMBEDDINGS_MODEL`. */
+    model?: string;
+    /** File settings are accepted without reading the file. */
+    file?:
+      | { type: "text" | "image" | "audio" | "pdf"; videoMetadata?: never }
+      | {
+          type: "video";
+          /** Select a clip or change the sampling rate. */
+          videoMetadata?: {
+            /** Start of the clip, for example `"2s"`. */
+            startOffset?: string;
+            /** End of the clip, for example `"5s"`. */
+            endOffset?: string;
+            /** Frames sampled per second. */
+            fps?: number;
+          };
+        };
+    cache?: boolean;
+    verbose?: boolean;
+    beforeRequest?: () => Promise<void> | void;
+  } & EmbeddingProviderOptions = {},
+  environment: Record<string, string | undefined> = process.env,
+):
+  | { schemaVersion: 2; model: string; provider: "gemini"; backend: "gemini-api" }
+  | {
+      schemaVersion: 2;
+      model: string;
+      provider: "gemini";
+      backend: "vertex";
+      project?: string;
+      location?: string;
+    }
+  | {
+      schemaVersion: 2;
+      model: string;
+      provider: "ollama";
+      backend: "ollama";
+      endpoint: string;
+      contextWindow?: number;
+    } {
   return resolveEmbeddingRequest(options, environment).identity;
 }

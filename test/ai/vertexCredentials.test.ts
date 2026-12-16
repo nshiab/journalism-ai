@@ -154,6 +154,22 @@ test("embedding requests share a vector identity and keep service-account caches
   expect(process.env.GOOGLE_APPLICATION_CREDENTIALS).toBe("default-service-account.json");
 });
 
+test("the same PDF has separate cache entries for different Vertex service accounts", async () => {
+  writeFileSync("report.pdf", "PDF fixture");
+  const options = {
+    provider: "gemini",
+    vertex: true,
+    model: "gemini-embedding-2",
+    file: { type: "pdf" },
+  } satisfies NonNullable<Parameters<typeof getEmbedding>[1]>;
+  for (const credentials of [first, second, first]) {
+    expect(await getEmbedding("report.pdf", { ...options, credentials })).toEqual([
+      credentials.email.length,
+    ]);
+  }
+  expect(provider.embed).toHaveBeenCalledTimes(2);
+});
+
 test("environment and explicit API-key authentication work without service-account options", async () => {
   await askGemini("environment Vertex", { model: "gemini-3.5-flash", cache: false });
   expect(provider.client).toHaveBeenLastCalledWith({
