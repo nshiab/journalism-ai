@@ -8,5 +8,6 @@
 - [askGemini](https://raw.githubusercontent.com/nshiab/journalism-ai/v3.0.11/docs/functions/askGemini.md): askGemini function
 - [askGeminiPool](https://raw.githubusercontent.com/nshiab/journalism-ai/v3.0.11/docs/functions/askGeminiPool.md): askGeminiPool function
 - [askOllama](https://raw.githubusercontent.com/nshiab/journalism-ai/v3.0.11/docs/functions/askOllama.md): askOllama function
-- [getEmbedding](https://raw.githubusercontent.com/nshiab/journalism-ai/v3.0.11/docs/functions/getEmbedding.md): getEmbedding function
 - [getEmbeddingIdentity](https://raw.githubusercontent.com/nshiab/journalism-ai/v3.0.11/docs/functions/getEmbeddingIdentity.md): getEmbeddingIdentity function
+- [getGeminiEmbedding](https://raw.githubusercontent.com/nshiab/journalism-ai/v3.0.11/docs/functions/getGeminiEmbedding.md): getGeminiEmbedding function
+- [getOllamaEmbedding](https://raw.githubusercontent.com/nshiab/journalism-ai/v3.0.11/docs/functions/getOllamaEmbedding.md): getOllamaEmbedding function

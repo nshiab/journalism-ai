@@ -1,77 +1,47 @@
-import { test, expectTypeOf } from "vite-plus/test";
-import { getEmbedding, getEmbeddingIdentity } from "../../src/index.ts";
-type GetEmbeddingOptions = NonNullable<Parameters<typeof getEmbedding>[1]>;
-import { Ollama } from "ollama";
+import { expect, expectTypeOf, test } from "vite-plus/test";
+import * as journalismAI from "../../src/index.ts";
+import type { Ollama } from "ollama";
 
-test("embedding options are provider-aware at compile time", () => {
-  const validOptions: GetEmbeddingOptions[] = [
-    { model: "environment-model", cache: true, verbose: false },
-    { provider: "gemini", model: "gemini-model", apiKey: "key" },
-    {
-      provider: "gemini",
-      vertex: true,
-      model: "vertex-model",
-      project: "project",
-      location: "location",
-    },
-    { provider: "gemini", vertex: true, credentials: "./vertex-service-account.json" },
-    {
-      provider: "gemini",
-      vertex: true,
-      credentials: { email: "account", privateKey: "private-key" },
-    },
-    {
-      provider: "ollama",
-      model: "ollama-model",
-      contextWindow: 8_192,
-      ollama: new Ollama(),
-    },
-  ];
+type GeminiOptions = NonNullable<Parameters<typeof journalismAI.getGeminiEmbedding>[1]>;
+type OllamaOptions = NonNullable<Parameters<typeof journalismAI.getOllamaEmbedding>[1]>;
 
-  expectTypeOf(validOptions).toExtend<GetEmbeddingOptions[]>();
-  expectTypeOf<{ model: string; apiKey: string }>().not.toExtend<GetEmbeddingOptions>();
-  expectTypeOf<{ credentials: string }>().not.toExtend<GetEmbeddingOptions>();
-  expectTypeOf<{ provider: "gemini"; credentials: string }>().not.toExtend<GetEmbeddingOptions>();
-  expectTypeOf<{ provider: "ollama"; credentials: string }>().not.toExtend<GetEmbeddingOptions>();
+test("the embedding function selects the provider", () => {
+  expect(journalismAI).not.toHaveProperty("getEmbedding");
+  expectTypeOf<GeminiOptions>().not.toHaveProperty("provider");
+  expectTypeOf<OllamaOptions>().not.toHaveProperty("provider");
+  expectTypeOf<GeminiOptions>().not.toHaveProperty("ollama");
+  expectTypeOf<GeminiOptions>().not.toHaveProperty("contextWindow");
+  expectTypeOf<OllamaOptions>().not.toHaveProperty("apiKey");
+  expectTypeOf<OllamaOptions>().not.toHaveProperty("credentials");
+  expectTypeOf<OllamaOptions>().not.toHaveProperty("vertex");
+  expectTypeOf<{ apiKey: string }>().toExtend<GeminiOptions>();
+  expectTypeOf<{ credentials: string }>().toExtend<GeminiOptions>();
   expectTypeOf<{
-    provider: "gemini";
-    model: string;
-    contextWindow: number;
-  }>().not.toExtend<GetEmbeddingOptions>();
-  expectTypeOf<{
-    provider: "ollama";
-    model: string;
-    apiKey: string;
-  }>().not.toExtend<GetEmbeddingOptions>();
-  expectTypeOf<{
-    provider: "gemini";
-    model: string;
+    vertex: true;
+    credentials: { email: string; privateKey: string };
     project: string;
     location: string;
-  }>().not.toExtend<GetEmbeddingOptions>();
-  expectTypeOf<{ model: string; ollama: true }>().not.toExtend<GetEmbeddingOptions>();
-
-  if (validOptions.length !== 6) throw new Error("Invalid type fixture");
+  }>().toExtend<GeminiOptions>();
+  expectTypeOf<{ ollama: Ollama; contextWindow: number }>().toExtend<OllamaOptions>();
+  expectTypeOf<{
+    ollama: {
+      embed(request: { model: string; input: string }): Promise<{ embeddings: number[][] }>;
+    };
+  }>().toExtend<OllamaOptions>();
+  expectTypeOf<{ ollama: true }>().not.toExtend<OllamaOptions>();
 });
 
-test("files need an explicit type and only videos accept metadata", () => {
-  expectTypeOf<{ file: true }>().not.toExtend<GetEmbeddingOptions>();
-  expectTypeOf<{ file: {} }>().not.toExtend<GetEmbeddingOptions>();
-  expectTypeOf<{ file: { type: "auto" } }>().not.toExtend<GetEmbeddingOptions>();
+test("files need an explicit type and only Gemini videos accept metadata", () => {
+  expectTypeOf<{ file: true }>().not.toExtend<GeminiOptions | OllamaOptions>();
+  expectTypeOf<{ file: {} }>().not.toExtend<GeminiOptions | OllamaOptions>();
+  expectTypeOf<{ file: { type: "auto" } }>().not.toExtend<GeminiOptions | OllamaOptions>();
   expectTypeOf<{
     file: { type: "pdf"; videoMetadata: { fps: number } };
-  }>().not.toExtend<GetEmbeddingOptions>();
+  }>().not.toExtend<GeminiOptions>();
   expectTypeOf<{
     file: { type: "video"; videoMetadata: { fps: number } };
-  }>().toExtend<GetEmbeddingOptions>();
-  expectTypeOf<{
-    provider: "ollama";
-    ollama: { embed(request: { input: string }): Promise<{ embeddings: number[][] }> };
-  }>().toExtend<GetEmbeddingOptions>();
-});
-
-test("both public embedding functions accept the same options", () => {
-  expectTypeOf<
-    NonNullable<Parameters<typeof getEmbeddingIdentity>[0]>
-  >().toEqualTypeOf<GetEmbeddingOptions>();
+  }>().toExtend<GeminiOptions>();
+  expectTypeOf<{ file: { type: "video" } }>().not.toExtend<OllamaOptions>();
+  expectTypeOf<{ file: { type: "pdf" } }>().not.toExtend<OllamaOptions>();
+  expectTypeOf<{ file: { type: "audio" } }>().toExtend<OllamaOptions>();
 });

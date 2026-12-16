@@ -8,7 +8,7 @@
 
 > **getEmbeddingIdentity**(`options?`, `environment?`): \{ `backend`: `"gemini-api"`; `model`: `string`; `provider`: `"gemini"`; `schemaVersion`: `2`; \} \| \{ `backend`: `"vertex"`; `location?`: `string`; `model`: `string`; `project?`: `string`; `provider`: `"gemini"`; `schemaVersion`: `2`; \} \| \{ `backend`: `"ollama"`; `contextWindow?`: `number`; `endpoint`: `string`; `model`: `string`; `provider`: `"ollama"`; `schemaVersion`: `2`; \}
 
-Defined in: [embeddingOptions.ts:271](https://github.com/nshiab/journalism-ai/blob/v3.0.11/src/ai/embeddingOptions.ts#L271)
+Defined in: [getEmbeddingIdentity.ts:51](https://github.com/nshiab/journalism-ai/blob/v3.0.11/src/ai/getEmbeddingIdentity.ts#L51)
 
 Returns the canonical, non-secret identity for an embedding request.
 Downstream persisted data can compare this value to decide whether vectors
@@ -18,9 +18,73 @@ are compatible with the current request.
 
 ### options?
 
-`object` & (\{ `apiKey?`: `undefined`; `contextWindow?`: `undefined`; `credentials?`: `undefined`; `location?`: `undefined`; `ollama?`: `undefined`; `project?`: `undefined`; `provider?`: `undefined`; `vertex?`: `undefined`; \} \| \{ `apiKey?`: `string`; `contextWindow?`: `undefined`; `credentials?`: `undefined`; `location?`: `undefined`; `ollama?`: `undefined`; `project?`: `undefined`; `provider`: `"gemini"`; `vertex?`: `false`; \} \| \{ `apiKey?`: `string`; `contextWindow?`: `undefined`; `credentials?`: `string` \| \{ `email`: `string`; `privateKey`: `string`; \}; `location?`: `string`; `ollama?`: `undefined`; `project?`: `string`; `provider`: `"gemini"`; `vertex`: `true`; \} \| \{ `apiKey?`: `undefined`; `contextWindow?`: `number`; `credentials?`: `undefined`; `location?`: `undefined`; `ollama?`: \{ `embeddingEndpoint?`: `string`; `embed`(`request`): `Promise`\<\{ `embeddings`: `number`[][]; \}\>; \}; `project?`: `undefined`; `provider`: `"ollama"`; `vertex?`: `undefined`; \}) = `{}`
+Use the same settings as [getGeminiEmbedding](getGeminiEmbedding.md) or [getOllamaEmbedding](getOllamaEmbedding.md), plus the provider.
 
-The same options as [getEmbedding](getEmbedding.md).
+#### apiKey?
+
+`string`
+
+#### beforeRequest?
+
+() => `void` \| `Promise`\<`void`\>
+
+#### cache?
+
+`boolean`
+
+#### contextWindow?
+
+`number`
+
+#### credentials?
+
+`string` \| \{ `email`: `string`; `privateKey`: `string`; \}
+
+#### file?
+
+\{ `type`: `"image"` \| `"audio"` \| `"pdf"` \| `"text"`; `videoMetadata?`: `undefined`; \} \| \{ `type`: `"video"`; `videoMetadata?`: \{ `endOffset?`: `string`; `fps?`: `number`; `startOffset?`: `string`; \}; \}
+
+File settings are accepted without reading the file.
+
+#### location?
+
+`string`
+
+#### model?
+
+`string`
+
+Defaults to `AI_EMBEDDINGS_MODEL`.
+
+#### ollama?
+
+\{ `embeddingEndpoint?`: `string`; `embed`(`request`): `Promise`\<\{ `embeddings`: `number`[][]; `prompt_eval_count?`: `number`; `total_duration?`: `number`; \}\>; \}
+
+#### ollama.embeddingEndpoint?
+
+`string`
+
+#### ollama.embed
+
+(`request`) => `Promise`\<\{ `embeddings`: `number`[][]; `prompt_eval_count?`: `number`; `total_duration?`: `number`; \}\>
+
+#### project?
+
+`string`
+
+#### provider?
+
+`"ollama"` \| `"gemini"`
+
+Defaults to AI_EMBEDDINGS_PROVIDER, then OLLAMA, then Gemini.
+
+#### verbose?
+
+`boolean`
+
+#### vertex?
+
+`boolean`
 
 ### environment?
 

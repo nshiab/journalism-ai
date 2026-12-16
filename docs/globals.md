@@ -9,5 +9,6 @@
 - [askGemini](functions/askGemini.md)
 - [askGeminiPool](functions/askGeminiPool.md)
 - [askOllama](functions/askOllama.md)
-- [getEmbedding](functions/getEmbedding.md)
 - [getEmbeddingIdentity](functions/getEmbeddingIdentity.md)
+- [getGeminiEmbedding](functions/getGeminiEmbedding.md)
+- [getOllamaEmbedding](functions/getOllamaEmbedding.md)
