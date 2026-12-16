@@ -1,4 +1,4 @@
-[**Journalism AI v3.0.11**](../index.md)
+[**Journalism AI v4.0.0**](../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **getGeminiEmbedding**(`input`, `options?`): `Promise`\<\{ `durationMs`: `number` \| `null`; `embedding`: `number`[]; `estimatedCost`: `number` \| `null`; `fromCache`: `boolean`; `model`: `string`; `promptTokenCount`: `number` \| `null`; `totalTokens`: `number` \| `null`; \}\>
 
-Defined in: [getGeminiEmbedding.ts:62](https://github.com/nshiab/journalism-ai/blob/v3.0.11/src/ai/getGeminiEmbedding.ts#L62)
+Defined in: [getGeminiEmbedding.ts:62](https://github.com/nshiab/journalism-ai/blob/v4.0.0/src/ai/getGeminiEmbedding.ts#L62)
 
 Gets one embedding for text or a file with the Gemini Developer API or
 Google Cloud Agent Platform (Vertex AI).
