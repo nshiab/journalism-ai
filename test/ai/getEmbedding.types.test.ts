@@ -53,3 +53,19 @@ test("embedding options are provider-aware at compile time", () => {
 
   if (validOptions.length !== 6) throw new Error("Invalid type fixture");
 });
+
+test("files need an explicit type and only videos accept metadata", () => {
+  expectTypeOf<{ file: true }>().not.toExtend<GetEmbeddingOptions>();
+  expectTypeOf<{ file: {} }>().not.toExtend<GetEmbeddingOptions>();
+  expectTypeOf<{ file: { type: "auto" } }>().not.toExtend<GetEmbeddingOptions>();
+  expectTypeOf<{
+    file: { type: "pdf"; videoMetadata: { fps: number } };
+  }>().not.toExtend<GetEmbeddingOptions>();
+  expectTypeOf<{
+    file: { type: "video"; videoMetadata: { fps: number } };
+  }>().toExtend<GetEmbeddingOptions>();
+  expectTypeOf<{
+    provider: "ollama";
+    ollama: { embed(request: { input: string }): Promise<{ embeddings: number[][] }> };
+  }>().toExtend<GetEmbeddingOptions>();
+});

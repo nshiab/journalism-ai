@@ -18,6 +18,30 @@ export type EmbeddingBackend = "gemini-api" | "vertex" | "ollama";
 export interface EmbeddingCommonOptions {
   /** The embedding model. Defaults to `AI_EMBEDDINGS_MODEL`. */
   model?: string;
+  /**
+   * Read the first argument as a local file path. Pass its type explicitly.
+   * Ollama accepts text, image and audio files. Gemini also accepts PDF and video.
+   * @example
+   * ```ts
+   * const vector = await getEmbedding("./photo.png", {
+   *   provider: "ollama", model: "embeddinggemma-2:740m", file: { type: "image" },
+   * });
+   * ```
+   */
+  file?:
+    | { type: "text" | "image" | "audio" | "pdf"; videoMetadata?: never }
+    | {
+        type: "video";
+        /** Clip or sample a Gemini video before embedding it. */
+        videoMetadata?: {
+          /** Start of the clip in seconds, for example `"2s"`. */
+          startOffset?: string;
+          /** End of the clip in seconds, for example `"5s"`. */
+          endOffset?: string;
+          /** Frames to sample per second. */
+          fps?: number;
+        };
+      };
   /** Whether to persist and reuse the embedding response. Defaults to `true`. */
   cache?: boolean;
   /** Whether to log request and timing information. */
@@ -86,7 +110,7 @@ export interface VertexEmbeddingOptions extends EmbeddingCommonOptions {
 /** Minimal Ollama client contract used for embedding requests.
  * @inline
  */
-export interface OllamaEmbeddingClient {
+export interface OllamaEmbeddingClient<Input = string> {
   /**
    * Non-secret deployment endpoint for custom adapters that are not instances
    * of the Ollama SDK client.
@@ -95,7 +119,7 @@ export interface OllamaEmbeddingClient {
   /** Sends an embedding request to Ollama. */
   embed(request: {
     model: string;
-    input: string;
+    input: Input;
     options?: { num_ctx?: number };
   }): Promise<{ embeddings: number[][] }>;
 }
@@ -106,7 +130,10 @@ export interface OllamaEmbeddingClient {
 export interface OllamaEmbeddingOptions extends EmbeddingCommonOptions {
   /** Explicitly selects Ollama. */
   provider: "ollama";
-  /** A custom Ollama client. */
+  /**
+   * A custom Ollama client. For image and audio files, its embed method must
+   * also accept `{ image: string }` or `{ audio: string }` with base64 data.
+   */
   ollama?: OllamaEmbeddingClient;
   /** The model context-window size sent to Ollama. */
   contextWindow?: number;
@@ -375,7 +402,8 @@ export function resolveEmbeddingRequest(
 /**
  * Returns the canonical, non-secret identity for an embedding request.
  * Downstream persisted data can compare this value to decide whether vectors
- * are compatible with the current request.
+ * are compatible with the current request. File contents, types and clip
+ * settings affect the request cache but do not change the vector space.
  *
  * @example
  * ```ts

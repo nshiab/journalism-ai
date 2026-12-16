@@ -2,14 +2,33 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { GoogleGenAI } from "@google/genai";
 import ollama from "ollama";
 import crypto from "node:crypto";
-import { type GetEmbeddingOptions, resolveEmbeddingRequest } from "./embeddingOptions.ts";
+import {
+  type GetEmbeddingOptions,
+  type OllamaEmbeddingClient,
+  resolveEmbeddingRequest,
+} from "./embeddingOptions.ts";
 import formatDuration from "./helpers/formatDuration.ts";
+import readEmbeddingFile from "./helpers/readEmbeddingFile.ts";
 import readVertexCredentials from "./helpers/readVertexCredentials.ts";
 
 /**
- * Generates a numerical embedding (vector representation) for a given text string. Embeddings are crucial for various natural language processing (NLP) tasks, including semantic search, text classification, clustering, and anomaly detection, as they allow text to be processed and compared mathematically.
+ * Generates one embedding for literal text or the contents of one local file.
+ * Without `file`, even a path is embedded as literal text. With `file`, the
+ * file is read locally and its contents are sent to the selected provider.
+ * Use the same model and deployment to compare a text query with file embeddings.
  *
- * This function supports both Google's Gemini AI models and local models running with Ollama. It provides options for authentication, model selection, and caching to optimize performance and cost.
+ * **Files**
+ *
+ * - Pass `file: { type: "text" }` for UTF-8 files.
+ * - Gemini Embedding 2 supports images, audio (MP3 or WAV), video (MP4 or MPEG)
+ *   and PDFs. Use a matching filename extension for images, audio and video.
+ *   Set `file.videoMetadata` on videos to select a clip or sampling rate.
+ * - Ollama accepts images and audio with compatible models. Use PNG or JPEG
+ *   for images and WAV for audio with EmbeddingGemma 2. Ollama 0.40.22 rejects
+ *   MP3 audio. PDF and video inputs
+ *   throw before any request. Files are never converted or split.
+ * - File cache entries depend on the bytes, media type and video settings.
+ *   Replacing a file invalidates its cached result.
  *
  * **Authentication**:
  * With no explicit provider, credentials, model information, and provider selection come from environment variables (`AI_KEY`, `AI_PROJECT`, `AI_LOCATION`, `AI_EMBEDDINGS_MODEL`, `AI_EMBEDDINGS_PROVIDER`). Providerless options intentionally contain only fields shared by every provider.
@@ -81,6 +100,22 @@ import readVertexCredentials from "./helpers/readVertexCredentials.ts";
  * ```
  * @example
  * ```ts
+ * const photo = await getEmbedding("./photo.png", {
+ *   provider: "ollama",
+ *   model: "embeddinggemma-2:740m",
+ *   file: { type: "image" },
+ * });
+ * ```
+ * @example
+ * ```ts
+ * const clip = await getEmbedding("./interview.mp4", {
+ *   provider: "gemini",
+ *   model: "gemini-embedding-2",
+ *   file: { type: "video", videoMetadata: { startOffset: "5s", endOffset: "10s" } },
+ * });
+ * ```
+ * @example
+ * ```ts
  * // Generate an embedding with verbose logging.
  * const verboseEmbedding = await getEmbedding("The quick brown fox jumps over the lazy dog.", { verbose: true });
  * console.log(verboseEmbedding);
@@ -97,7 +132,7 @@ import readVertexCredentials from "./helpers/readVertexCredentials.ts";
  * });
  * ```
  *
- * @param text The input text string for which to generate the embedding.
+ * @param text Literal text, or a local path when `options.file` is supplied.
  * @param options Configuration options for the embedding generation.
  *
  * @returns A promise that resolves to an array of numbers representing the generated embedding.
@@ -120,15 +155,31 @@ export default async function getEmbedding(
   const vertexCredentials =
     credentials === undefined ? undefined : await readVertexCredentials(credentials);
 
+  const file =
+    options.file === undefined
+      ? undefined
+      : await readEmbeddingFile(text, options.file, identity.provider);
+
   if (options.verbose) {
-    console.log(`\nText for ${model}:`);
+    console.log(`\n${file ? "File" : "Text"} for ${model}:`);
     console.log(text.length > 50 ? `${text.slice(0, 50)}...` : text);
   }
 
-  const cacheKeyInput = { identity, text, vertexAccount: vertexCredentials?.client_email };
-
   let cacheFileJSON;
   if (cache) {
+    const cacheKeyInput = {
+      identity,
+      text: file ? undefined : text,
+      file: file
+        ? {
+            type: file.type,
+            mimeType: file.mimeType,
+            videoMetadata: file.videoMetadata,
+            digest: crypto.createHash("sha256").update(file.bytes).digest("hex"),
+          }
+        : undefined,
+      vertexAccount: vertexCredentials?.client_email,
+    };
     const cachePath = "./.journalism-cache";
     if (!existsSync(cachePath)) {
       mkdirSync(cachePath);
@@ -149,13 +200,23 @@ export default async function getEmbedding(
     }
   }
 
+  const content = file ? file.bytes.toString(file.type === "text" ? "utf8" : "base64") : text;
   let rawResponse: unknown;
   if (identity.backend === "ollama") {
-    const client = resolved.ollama ?? ollama;
+    // ollama-js 0.6.4 forwards structured inputs, but its declarations only
+    // include strings and string arrays. Keep text adapters source-compatible.
+    const client: OllamaEmbeddingClient<string | string[] | { image: string } | { audio: string }> =
+      resolved.ollama ?? ollama;
+    const input =
+      file?.type === "image"
+        ? { image: content }
+        : file?.type === "audio"
+          ? { audio: content }
+          : content;
     await options.beforeRequest?.();
     const response = await client.embed({
       model,
-      input: text,
+      input,
       options: {
         num_ctx: identity.contextWindow,
       },
@@ -185,10 +246,20 @@ export default async function getEmbedding(
         ? {}
         : { googleAuthOptions: { credentials: vertexCredentials } }),
     });
+    const contents = file?.mimeType
+      ? {
+          parts: [
+            {
+              inlineData: { data: content, mimeType: file.mimeType },
+              videoMetadata: file.videoMetadata,
+            },
+          ],
+        }
+      : content;
     await options.beforeRequest?.();
     const response = await client.models.embedContent({
       model,
-      contents: text,
+      contents,
     });
     rawResponse = response.embeddings;
   }
