@@ -3,7 +3,7 @@ import type {
   VertexEmbeddingOptions,
   GetEmbeddingOptions,
 } from "../../src/ai/embeddingOptions.ts";
-import { test, describe } from "vite-plus/test";
+import { test, describe, expect } from "vite-plus/test";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -76,6 +76,18 @@ function registerGoogleIntegrationTests(
   backend: string,
   googleOptions: GeminiEmbeddingOptions | VertexEmbeddingOptions,
 ): void {
+  test.skipIf(embeddingModel !== "gemini-embedding-2")(
+    `embeds MP3 audio (${backend})`,
+    async () => {
+      const vector = await getEmbedding("test/data/ai/tone.mp3", {
+        ...googleOptions,
+        file: { type: "audio" },
+        cache: false,
+      });
+      expect(vector).toHaveLength(3072);
+      expect(vector.every(Number.isFinite)).toBe(true);
+    },
+  );
   test(`should create an embedding (${backend})`, async () => {
     const result = await getEmbedding("What is the capital of France?", {
       ...googleOptions,
@@ -138,6 +150,18 @@ describe.skipIf(process.env.CI === "true" || !hasEmbeddingModel || !hasVertexCre
 describe.skipIf(process.env.CI === "true" || !hasEmbeddingModel || !hasOllama)(
   "live Ollama embeddings",
   () => {
+    test.skipIf(embeddingModel !== "embeddinggemma-2:740m")(
+      "surfaces Ollama's MP3 decoding error with EmbeddingGemma 2",
+      async () => {
+        await expect(
+          getEmbedding("test/data/ai/tone.mp3", {
+            provider: "ollama",
+            file: { type: "audio" },
+            cache: false,
+          }),
+        ).rejects.toThrow(/wav\/ogg/i);
+      },
+    );
     test("should create an embedding (ollama)", async () => {
       const result = await getEmbedding("What is the capital of France?", {
         provider: "ollama",

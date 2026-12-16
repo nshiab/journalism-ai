@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vite-plus/test";
 import { createHash } from "node:crypto";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { Ollama } from "ollama";
 import { getEmbedding, getEmbeddingIdentity } from "../../src/index.ts";
 import type { GetEmbeddingOptions } from "../../src/ai/embeddingOptions.ts";
@@ -14,12 +14,12 @@ const model = "gemini-embedding-2";
 const data = Buffer.from([255, 0, 1]);
 const encoded = data.toString("base64");
 
-function recordRequests(response: unknown) {
+function recordRequests(response: unknown, status = 200) {
   const requests: unknown[] = [];
   function fetch(_url: unknown, init?: RequestInit) {
     if (typeof init?.body !== "string") throw new Error("Expected a JSON request");
     requests.push(JSON.parse(init.body));
-    return Promise.resolve(Response.json(response));
+    return Promise.resolve(Response.json(response, { status }));
   }
   return { requests, fetch };
 }
@@ -51,6 +51,22 @@ test("Ollama receives literal text, UTF-8 file contents, or one structured media
       options: { num_ctx: 8192 },
     })),
   );
+});
+
+test("Ollama receives the original MP3 bytes and reports the decoder error", async () => {
+  const path = "test/data/ai/tone.mp3";
+  const error = "media[0]: not a PNG/JPEG/GIF/WebP or wav/ogg blob";
+  const { requests, fetch } = recordRequests({ error }, 400);
+  const ollama = new Ollama({ host: "http://example.test:11434", fetch });
+  await expect(
+    getEmbedding(path, {
+      provider: "ollama",
+      model: "embeddinggemma-2:740m",
+      file: { type: "audio" },
+      ollama,
+    }),
+  ).rejects.toThrow(error);
+  expect(requests).toMatchObject([{ input: { audio: readFileSync(path, "base64") } }]);
 });
 
 test.each(["video", "pdf"] satisfies ("video" | "pdf")[])(
