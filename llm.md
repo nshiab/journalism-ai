@@ -1,4 +1,4 @@
-**Journalism AI v4.0.0**
+**Journalism AI v4.0.1**
 
 ***
 
@@ -56,7 +56,7 @@ for development commands.
 
 > **askGemini**\<`ResponseValue`\>(`prompt`, `options?`): `Promise`\<\{ `durationMs`: `number`; `estimatedCost`: `number` \| `null`; `files`: `object`[]; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number`; `prompt`: `string`; `promptTokenCount`: `number`; `response`: `ResponseValue`; `safetyEnabled`: `boolean`; `systemPrompt`: `string` \| `null`; `thinkingLevel`: `"minimal"` \| `"low"` \| `"medium"` \| `"high"` \| `null`; `thoughts`: `string` \| `null`; `thoughtsTokenCount`: `number`; `tokensPerSecond`: `number` \| `null`; `totalTokens`: `number`; `webSearch`: `boolean`; \}\>
 
-Defined in: [askGemini.ts:190](https://github.com/nshiab/journalism-ai/blob/v4.0.0/src/ai/askGemini.ts#L190)
+Defined in: [askGemini.ts:190](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/askGemini.ts#L190)
 
 Interacts with Google's Gemini models to perform a wide range of tasks,
 from answering questions to analyzing multimedia content.
@@ -325,7 +325,7 @@ console.log(result.response);
 
 > **askGeminiPool**\<`TResponse`\>(`requests`, `poolSize`, `poolOptions?`): `Promise`\<\{ `errors`: `object`[]; `results`: `object`[]; \}\>
 
-Defined in: [askGeminiPool.ts:147](https://github.com/nshiab/journalism-ai/blob/v4.0.0/src/ai/askGeminiPool.ts#L147)
+Defined in: [askGeminiPool.ts:147](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/askGeminiPool.ts#L147)
 
 Processes multiple Gemini requests concurrently using a pool of workers. This function wraps [askGemini](#askgemini) and manages parallel execution, retries, progress logging, and error handling for batch operations.
 
@@ -493,7 +493,7 @@ for (const r of results) {
 
 > **askOllama**\<`TResponse`\>(`prompt`, `options?`): `Promise`\<\{ `contextWindow`: `number` \| `null`; `durationMs`: `number`; `files`: `object`[]; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number`; `prompt`: `string`; `promptTokenCount`: `number`; `response`: `TResponse`; `systemPrompt`: `string` \| `null`; `temperature`: `number`; `thinkingLevel`: `boolean` \| `"low"` \| `"medium"` \| `"high"` \| `null`; `thoughts`: `string` \| `null`; `tokensPerSecond`: `number` \| `null`; `totalTokens`: `number`; \}\>
 
-Defined in: [askOllama.ts:114](https://github.com/nshiab/journalism-ai/blob/v4.0.0/src/ai/askOllama.ts#L114)
+Defined in: [askOllama.ts:114](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/askOllama.ts#L114)
 
 Interacts with a local Ollama model to perform a wide range of tasks.
 
@@ -659,7 +659,7 @@ console.log(`${result.totalTokens} tokens in ${result.durationMs}ms`);
 
 > **getEmbeddingIdentity**(`options?`, `environment?`): \{ `backend`: `"gemini-api"`; `model`: `string`; `provider`: `"gemini"`; `schemaVersion`: `2`; \} \| \{ `backend`: `"vertex"`; `location?`: `string`; `model`: `string`; `project?`: `string`; `provider`: `"gemini"`; `schemaVersion`: `2`; \} \| \{ `backend`: `"ollama"`; `contextWindow?`: `number`; `endpoint`: `string`; `model`: `string`; `provider`: `"ollama"`; `schemaVersion`: `2`; \}
 
-Defined in: [getEmbeddingIdentity.ts:23](https://github.com/nshiab/journalism-ai/blob/v4.0.0/src/ai/getEmbeddingIdentity.ts#L23)
+Defined in: [getEmbeddingIdentity.ts:23](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/getEmbeddingIdentity.ts#L23)
 
 Returns the canonical, non-secret identity for an embedding request.
 Downstream persisted data can compare this value to decide whether vectors
@@ -765,7 +765,7 @@ const identity = getEmbeddingIdentity({
 
 > **getGeminiEmbedding**(`input`, `options?`): `Promise`\<\{ `durationMs`: `number` \| `null`; `embedding`: `number`[]; `estimatedCost`: `number` \| `null`; `fromCache`: `boolean`; `model`: `string`; `promptTokenCount`: `number` \| `null`; `totalTokens`: `number` \| `null`; \}\>
 
-Defined in: [getGeminiEmbedding.ts:63](https://github.com/nshiab/journalism-ai/blob/v4.0.0/src/ai/getGeminiEmbedding.ts#L63)
+Defined in: [getGeminiEmbedding.ts:63](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/getGeminiEmbedding.ts#L63)
 
 Gets one embedding for text or a file with the Gemini Developer API or
 Google Cloud Agent Platform (Vertex AI).
@@ -902,7 +902,7 @@ console.log(clip.embedding);
 
 > **getOllamaEmbedding**(`input`, `options?`): `Promise`\<\{ `durationMs`: `number` \| `null`; `embedding`: `number`[]; `fromCache`: `boolean`; `model`: `string`; `promptTokenCount`: `number` \| `null`; `totalTokens`: `number` \| `null`; \}\>
 
-Defined in: [getOllamaEmbedding.ts:38](https://github.com/nshiab/journalism-ai/blob/v4.0.0/src/ai/getOllamaEmbedding.ts#L38)
+Defined in: [getOllamaEmbedding.ts:38](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/getOllamaEmbedding.ts#L38)
 
 Gets one embedding for text or a local file using Ollama.
 

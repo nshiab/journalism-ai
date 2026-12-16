@@ -1,4 +1,4 @@
-[**Journalism AI v4.0.0**](../index.md)
+[**Journalism AI v4.0.1**](../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **getEmbeddingIdentity**(`options?`, `environment?`): \{ `backend`: `"gemini-api"`; `model`: `string`; `provider`: `"gemini"`; `schemaVersion`: `2`; \} \| \{ `backend`: `"vertex"`; `location?`: `string`; `model`: `string`; `project?`: `string`; `provider`: `"gemini"`; `schemaVersion`: `2`; \} \| \{ `backend`: `"ollama"`; `contextWindow?`: `number`; `endpoint`: `string`; `model`: `string`; `provider`: `"ollama"`; `schemaVersion`: `2`; \}
 
-Defined in: [getEmbeddingIdentity.ts:23](https://github.com/nshiab/journalism-ai/blob/v4.0.0/src/ai/getEmbeddingIdentity.ts#L23)
+Defined in: [getEmbeddingIdentity.ts:23](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/getEmbeddingIdentity.ts#L23)
 
 Returns the canonical, non-secret identity for an embedding request.
 Downstream persisted data can compare this value to decide whether vectors
