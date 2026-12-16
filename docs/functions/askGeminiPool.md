@@ -8,16 +8,17 @@
 
 > **askGeminiPool**\<`TResponse`\>(`requests`, `poolSize`, `poolOptions?`): `Promise`\<\{ `errors`: `object`[]; `results`: `object`[]; \}\>
 
-Defined in: [askGeminiPool.ts:146](https://github.com/nshiab/journalism-ai/blob/v4.0.0/src/ai/askGeminiPool.ts#L146)
+Defined in: [askGeminiPool.ts:147](https://github.com/nshiab/journalism-ai/blob/v4.0.0/src/ai/askGeminiPool.ts#L147)
 
 Processes multiple Gemini requests concurrently using a pool of workers. This function wraps [askGemini](askGemini.md) and manages parallel execution, retries, progress logging, and error handling for batch operations.
 
 Each request in the array is processed by a worker from the pool. The pool size controls how many requests run simultaneously. Results and errors are returned separately, sorted by their original index, making it easy to match outputs back to inputs.
 
-**Caching**: the original model response is cached before `processResponse`
-runs. When the pool retries a callback failure, it runs the callback again
-on the cached response. Set `options.cache: false` on a request to call the
-provider again on every retry.
+With caching enabled, `processResponse` runs on both fresh and cached answers.
+The pool caches the original answer only after processing succeeds. If the
+callback throws or rejects, the pool discards that answer and requests a
+fresh one on retry. Set `options.cache: false` to bypass the cache.
+Summing the returned cost estimates excludes failed attempts, even when a retry succeeds.
 
 **Thinking** defaults to `"low"` for each request. To override it, set a
 supported `thinkingLevel` or `thinkingBudget` in that request's `options`.

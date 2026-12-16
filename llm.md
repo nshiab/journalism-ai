@@ -56,7 +56,7 @@ for development commands.
 
 > **askGemini**\<`ResponseValue`\>(`prompt`, `options?`): `Promise`\<\{ `durationMs`: `number`; `estimatedCost`: `number` \| `null`; `files`: `object`[]; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number`; `prompt`: `string`; `promptTokenCount`: `number`; `response`: `ResponseValue`; `safetyEnabled`: `boolean`; `systemPrompt`: `string` \| `null`; `thinkingLevel`: `"minimal"` \| `"low"` \| `"medium"` \| `"high"` \| `null`; `thoughts`: `string` \| `null`; `thoughtsTokenCount`: `number`; `tokensPerSecond`: `number` \| `null`; `totalTokens`: `number`; `webSearch`: `boolean`; \}\>
 
-Defined in: [askGemini.ts:183](https://github.com/nshiab/journalism-ai/blob/v4.0.0/src/ai/askGemini.ts#L183)
+Defined in: [askGemini.ts:190](https://github.com/nshiab/journalism-ai/blob/v4.0.0/src/ai/askGemini.ts#L190)
 
 Interacts with Google's Gemini models to perform a wide range of tasks,
 from answering questions to analyzing multimedia content.
@@ -65,9 +65,10 @@ from answering questions to analyzing multimedia content.
 (Vertex AI) environment variables, or pass credentials directly via options.
 The Gemini Developer API defaults to `v1`.
 
-**Caching**: the original model response is saved in `.journalism-cache`
-before `processResponse` runs. The callback also runs on cache hits. If it
-throws or rejects, the error propagates and the original response stays cached.
+**Caching**: `processResponse` runs on fresh and cached answers. Only the
+original answer is saved in `.journalism-cache` after processing succeeds.
+If the callback throws or rejects, the entry is discarded and the next call
+requests a fresh answer.
 Explicit Vertex AI service accounts use separate cache entries per account and deployment.
 Remote files are cached by URI. Replacing an object at the same URI can return
 an older cached result. Use `cache: false` to bypass the cache.
@@ -83,6 +84,7 @@ web in real time (extra API cost).
 **Cost estimates**: `estimatedCost` uses regular global USD list rates for
 supported models, including for reasoning tokens. Those rates apply to the
 estimate during promotions. Cached responses retain their original estimate.
+Estimates exclude failed attempts, which may still incur charges.
 
 Thinking defaults to `"low"` when neither thinking option is supplied.
 If the call fails with a thinking configuration error, pass a supported
@@ -115,11 +117,17 @@ The primary text prompt.
 
 API key; defaults to `AI_KEY` env var.
 
+###### beforeRequest?
+
+() => `void` \| `Promise`\<`void`\>
+
+Awaited before each uncached model request. Throwing prevents dispatch.
+
 ###### cache?
 
 `boolean`
 
-Cache the original model response before calling `processResponse`. Defaults to true.
+Cache the original model response after successful processing. Defaults to true.
 
 ###### credentials?
 
@@ -139,7 +147,7 @@ Files to send alongside the prompt, in order. Each entry has a `path` (local pat
 
 `Partial`\<`GenerateContentParameters`\>
 
-Extra params merged into `generateContent` and included in the cache key. Requests with a custom fetch implementation or callable tools bypass the cache.
+Extra params merged into `generateContent` and included in the cache key. Requests with a custom fetch implementation, headers, an abort signal or callable tools bypass the cache.
 
 ###### location?
 
@@ -157,7 +165,7 @@ Model name; defaults to `AI_MODEL` env var.
 
 (`response`) => `ResponseValue` \| `Promise`\<`ResponseValue`\>
 
-Transform or validate the model response on every call, including cache hits. Callback failures leave the original response cached.
+Transform or validate the model response on every call, including cache hits. A failure discards the entry.
 
 ###### project?
 
@@ -317,16 +325,17 @@ console.log(result.response);
 
 > **askGeminiPool**\<`TResponse`\>(`requests`, `poolSize`, `poolOptions?`): `Promise`\<\{ `errors`: `object`[]; `results`: `object`[]; \}\>
 
-Defined in: [askGeminiPool.ts:146](https://github.com/nshiab/journalism-ai/blob/v4.0.0/src/ai/askGeminiPool.ts#L146)
+Defined in: [askGeminiPool.ts:147](https://github.com/nshiab/journalism-ai/blob/v4.0.0/src/ai/askGeminiPool.ts#L147)
 
 Processes multiple Gemini requests concurrently using a pool of workers. This function wraps [askGemini](#askgemini) and manages parallel execution, retries, progress logging, and error handling for batch operations.
 
 Each request in the array is processed by a worker from the pool. The pool size controls how many requests run simultaneously. Results and errors are returned separately, sorted by their original index, making it easy to match outputs back to inputs.
 
-**Caching**: the original model response is cached before `processResponse`
-runs. When the pool retries a callback failure, it runs the callback again
-on the cached response. Set `options.cache: false` on a request to call the
-provider again on every retry.
+With caching enabled, `processResponse` runs on both fresh and cached answers.
+The pool caches the original answer only after processing succeeds. If the
+callback throws or rejects, the pool discards that answer and requests a
+fresh one on retry. Set `options.cache: false` to bypass the cache.
+Summing the returned cost estimates excludes failed attempts, even when a retry succeeds.
 
 **Thinking** defaults to `"low"` for each request. To override it, set a
 supported `thinkingLevel` or `thinkingBudget` in that request's `options`.
@@ -484,7 +493,7 @@ for (const r of results) {
 
 > **askOllama**\<`TResponse`\>(`prompt`, `options?`): `Promise`\<\{ `contextWindow`: `number` \| `null`; `durationMs`: `number`; `files`: `object`[]; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number`; `prompt`: `string`; `promptTokenCount`: `number`; `response`: `TResponse`; `systemPrompt`: `string` \| `null`; `temperature`: `number`; `thinkingLevel`: `boolean` \| `"low"` \| `"medium"` \| `"high"` \| `null`; `thoughts`: `string` \| `null`; `tokensPerSecond`: `number` \| `null`; `totalTokens`: `number`; \}\>
 
-Defined in: [askOllama.ts:107](https://github.com/nshiab/journalism-ai/blob/v4.0.0/src/ai/askOllama.ts#L107)
+Defined in: [askOllama.ts:114](https://github.com/nshiab/journalism-ai/blob/v4.0.0/src/ai/askOllama.ts#L114)
 
 Interacts with a local Ollama model to perform a wide range of tasks.
 
@@ -497,9 +506,10 @@ non-default host.
 **File handling**: pass local files via `files: [{ path, type }]`. Only `"image"`
 and `"text"` types are supported for now.
 
-**Caching**: the original model response is saved in `.journalism-cache`
-before `processResponse` runs. The callback also runs on cache hits. If it
-throws or rejects, the error propagates and the original response stays cached.
+**Caching**: `processResponse` runs on fresh and cached answers. Only the
+original answer is saved in `.journalism-cache` after processing succeeds.
+If the callback throws or rejects, the entry is discarded and the next call
+requests a fresh answer.
 Set `cache: false` to disable caching.
 
 Temperature defaults to 0 for deterministic responses.
@@ -520,11 +530,17 @@ The primary text prompt.
 
 ##### options?
 
+###### beforeRequest?
+
+() => `void` \| `Promise`\<`void`\>
+
+Awaited before each uncached model request. Throwing prevents dispatch.
+
 ###### cache?
 
 `boolean`
 
-Cache the original model response. Defaults to true.
+Cache the original model response after successful processing. Defaults to true.
 
 ###### contextWindow?
 
@@ -560,7 +576,7 @@ Extra params merged into `client.chat`.
 
 (`response`) => `TResponse` \| `Promise`\<`TResponse`\>
 
-Transform or validate the response on every call, including cache hits. Callback failures leave the original response cached.
+Transform or validate the response on every call, including cache hits. A failure discards the entry.
 
 ###### schemaJson?
 
@@ -643,7 +659,7 @@ console.log(`${result.totalTokens} tokens in ${result.durationMs}ms`);
 
 > **getEmbeddingIdentity**(`options?`, `environment?`): \{ `backend`: `"gemini-api"`; `model`: `string`; `provider`: `"gemini"`; `schemaVersion`: `2`; \} \| \{ `backend`: `"vertex"`; `location?`: `string`; `model`: `string`; `project?`: `string`; `provider`: `"gemini"`; `schemaVersion`: `2`; \} \| \{ `backend`: `"ollama"`; `contextWindow?`: `number`; `endpoint`: `string`; `model`: `string`; `provider`: `"ollama"`; `schemaVersion`: `2`; \}
 
-Defined in: [getEmbeddingIdentity.ts:51](https://github.com/nshiab/journalism-ai/blob/v4.0.0/src/ai/getEmbeddingIdentity.ts#L51)
+Defined in: [getEmbeddingIdentity.ts:23](https://github.com/nshiab/journalism-ai/blob/v4.0.0/src/ai/getEmbeddingIdentity.ts#L23)
 
 Returns the canonical, non-secret identity for an embedding request.
 Downstream persisted data can compare this value to decide whether vectors
@@ -749,7 +765,7 @@ const identity = getEmbeddingIdentity({
 
 > **getGeminiEmbedding**(`input`, `options?`): `Promise`\<\{ `durationMs`: `number` \| `null`; `embedding`: `number`[]; `estimatedCost`: `number` \| `null`; `fromCache`: `boolean`; `model`: `string`; `promptTokenCount`: `number` \| `null`; `totalTokens`: `number` \| `null`; \}\>
 
-Defined in: [getGeminiEmbedding.ts:62](https://github.com/nshiab/journalism-ai/blob/v4.0.0/src/ai/getGeminiEmbedding.ts#L62)
+Defined in: [getGeminiEmbedding.ts:63](https://github.com/nshiab/journalism-ai/blob/v4.0.0/src/ai/getGeminiEmbedding.ts#L63)
 
 Gets one embedding for text or a file with the Gemini Developer API or
 Google Cloud Agent Platform (Vertex AI).
@@ -886,7 +902,7 @@ console.log(clip.embedding);
 
 > **getOllamaEmbedding**(`input`, `options?`): `Promise`\<\{ `durationMs`: `number` \| `null`; `embedding`: `number`[]; `fromCache`: `boolean`; `model`: `string`; `promptTokenCount`: `number` \| `null`; `totalTokens`: `number` \| `null`; \}\>
 
-Defined in: [getOllamaEmbedding.ts:37](https://github.com/nshiab/journalism-ai/blob/v4.0.0/src/ai/getOllamaEmbedding.ts#L37)
+Defined in: [getOllamaEmbedding.ts:38](https://github.com/nshiab/journalism-ai/blob/v4.0.0/src/ai/getOllamaEmbedding.ts#L38)
 
 Gets one embedding for text or a local file using Ollama.
 

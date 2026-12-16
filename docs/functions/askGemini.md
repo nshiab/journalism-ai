@@ -8,7 +8,7 @@
 
 > **askGemini**\<`ResponseValue`\>(`prompt`, `options?`): `Promise`\<\{ `durationMs`: `number`; `estimatedCost`: `number` \| `null`; `files`: `object`[]; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number`; `prompt`: `string`; `promptTokenCount`: `number`; `response`: `ResponseValue`; `safetyEnabled`: `boolean`; `systemPrompt`: `string` \| `null`; `thinkingLevel`: `"minimal"` \| `"low"` \| `"medium"` \| `"high"` \| `null`; `thoughts`: `string` \| `null`; `thoughtsTokenCount`: `number`; `tokensPerSecond`: `number` \| `null`; `totalTokens`: `number`; `webSearch`: `boolean`; \}\>
 
-Defined in: [askGemini.ts:183](https://github.com/nshiab/journalism-ai/blob/v4.0.0/src/ai/askGemini.ts#L183)
+Defined in: [askGemini.ts:190](https://github.com/nshiab/journalism-ai/blob/v4.0.0/src/ai/askGemini.ts#L190)
 
 Interacts with Google's Gemini models to perform a wide range of tasks,
 from answering questions to analyzing multimedia content.
@@ -17,9 +17,10 @@ from answering questions to analyzing multimedia content.
 (Vertex AI) environment variables, or pass credentials directly via options.
 The Gemini Developer API defaults to `v1`.
 
-**Caching**: the original model response is saved in `.journalism-cache`
-before `processResponse` runs. The callback also runs on cache hits. If it
-throws or rejects, the error propagates and the original response stays cached.
+**Caching**: `processResponse` runs on fresh and cached answers. Only the
+original answer is saved in `.journalism-cache` after processing succeeds.
+If the callback throws or rejects, the entry is discarded and the next call
+requests a fresh answer.
 Explicit Vertex AI service accounts use separate cache entries per account and deployment.
 Remote files are cached by URI. Replacing an object at the same URI can return
 an older cached result. Use `cache: false` to bypass the cache.
@@ -35,6 +36,7 @@ web in real time (extra API cost).
 **Cost estimates**: `estimatedCost` uses regular global USD list rates for
 supported models, including for reasoning tokens. Those rates apply to the
 estimate during promotions. Cached responses retain their original estimate.
+Estimates exclude failed attempts, which may still incur charges.
 
 Thinking defaults to `"low"` when neither thinking option is supplied.
 If the call fails with a thinking configuration error, pass a supported
@@ -67,11 +69,17 @@ The primary text prompt.
 
 API key; defaults to `AI_KEY` env var.
 
+#### beforeRequest?
+
+() => `void` \| `Promise`\<`void`\>
+
+Awaited before each uncached model request. Throwing prevents dispatch.
+
 #### cache?
 
 `boolean`
 
-Cache the original model response before calling `processResponse`. Defaults to true.
+Cache the original model response after successful processing. Defaults to true.
 
 #### credentials?
 
@@ -91,7 +99,7 @@ Files to send alongside the prompt, in order. Each entry has a `path` (local pat
 
 `Partial`\<`GenerateContentParameters`\>
 
-Extra params merged into `generateContent` and included in the cache key. Requests with a custom fetch implementation or callable tools bypass the cache.
+Extra params merged into `generateContent` and included in the cache key. Requests with a custom fetch implementation, headers, an abort signal or callable tools bypass the cache.
 
 #### location?
 
@@ -109,7 +117,7 @@ Model name; defaults to `AI_MODEL` env var.
 
 (`response`) => `ResponseValue` \| `Promise`\<`ResponseValue`\>
 
-Transform or validate the model response on every call, including cache hits. Callback failures leave the original response cached.
+Transform or validate the model response on every call, including cache hits. A failure discards the entry.
 
 #### project?
 

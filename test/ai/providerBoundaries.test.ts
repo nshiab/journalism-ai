@@ -45,7 +45,7 @@ function mockGemini(payload: unknown = geminiPayload, status = 200) {
   return requests;
 }
 
-function fakeOllama(content: string, requests: unknown[]) {
+function fakeOllama(content: string | (() => string), requests: unknown[]) {
   return new Ollama({
     host: "http://offline.example:11434",
     fetch: (_input, init) => {
@@ -54,7 +54,11 @@ function fakeOllama(content: string, requests: unknown[]) {
       requests.push(body);
       return Promise.resolve(
         Response.json({
-          message: { role: "assistant", content, thinking: "thought" },
+          message: {
+            role: "assistant",
+            content: typeof content === "string" ? content : content(),
+            thinking: "thought",
+          },
           prompt_eval_count: 2,
           eval_count: 3,
         }),
@@ -236,33 +240,97 @@ test("Gemini cached responses retain null rates and raw data for changed async p
   expect(requests).toHaveLength(1);
 });
 
-test.each(["Gemini", "Ollama"])(
-  "%s retains fresh and cached responses after callback errors",
-  async (provider) => {
-    const requests: unknown[] = provider === "Gemini" ? mockGemini() : [];
-    const schema = z.object({ value: z.number() });
-    const error = new Error("Failed to process response");
-    const processResponse = vi
-      .fn((response: unknown) => Promise.resolve(schema.parse(response).value))
-      .mockRejectedValueOnce(error)
-      .mockRejectedValueOnce(error);
-    const options = { cache: true, schemaJson: z.toJSONSchema(schema), processResponse };
-    const prompt = "reuse response after callback error";
-    const ollama = fakeOllama('{"value":7}', requests);
-    const request = () =>
-      provider === "Gemini"
-        ? askGemini(prompt, { ...geminiOptions, ...options })
-        : askOllama(prompt, { model: "test-model", ollama, ...options });
+function mockGeneration(provider: string, part = { text: "answer" }) {
+  const requests: unknown[] =
+    provider === "Gemini"
+      ? mockGemini({
+          ...geminiPayload,
+          candidates: [{ content: { role: "model", parts: [part] } }],
+        })
+      : [];
+  const ollama = fakeOllama(() => part.text, requests);
+  const tokens =
+    provider === "Gemini"
+      ? { promptTokenCount: 10, outputTokenCount: 20, estimatedCost: 0.000465 }
+      : { promptTokenCount: 2, outputTokenCount: 3 };
+  const ask = (
+    prompt: string,
+    options: {
+      schemaJson?: unknown;
+      processResponse?: (response: unknown) => unknown;
+    } = {},
+  ) =>
+    provider === "Gemini"
+      ? askGemini(prompt, { ...geminiOptions, cache: true, ...options })
+      : askOllama(prompt, { model: "test-model", ollama, ...options });
+  return { requests, ask, tokens };
+}
 
-    await expect(request()).rejects.toBe(error);
-    await expect(request()).rejects.toBe(error);
-    await expect(request()).resolves.toMatchObject({ fromCache: true, response: 7 });
-    expect(processResponse).toHaveBeenCalledTimes(3);
-    expect(requests).toHaveLength(1);
+test.each(["Gemini", "Ollama"])(
+  "%s retries malformed JSON without reusing the invalid answer",
+  async (provider) => {
+    const part = { text: "invalid JSON" };
+    const { requests, ask } = mockGeneration(provider, part);
+    const schemaJson = { type: "array", items: { type: "object" } };
+    const request = () => ask("malformed batch", { schemaJson });
+    await expect(request()).rejects.toThrow("Failed to parse response as JSON");
+    part.text = "[]";
+    await expect(request()).resolves.toMatchObject({ response: [], fromCache: false });
+    expect(requests).toHaveLength(2);
   },
 );
 
-test("Gemini pool retries a failed callback against the same model response", async () => {
+test.each(["Gemini", "Ollama"])(
+  "%s caches only the corrected batch and preserves its usage",
+  async (provider) => {
+    const part = { text: '[{"value":1}]' };
+    const { requests, ask, tokens } = mockGeneration(provider, part);
+    const rows = z.array(z.object({ value: z.number() }));
+    const error = new Error("Expected two rows");
+    const processResponse = vi.fn(async (response: unknown) => {
+      const batch = rows.parse(response);
+      if (batch.length !== 2) throw error;
+      return batch.map((row) => row.value);
+    });
+    const schemaJson = z.toJSONSchema(rows);
+    const request = () => ask("return two rows", { schemaJson, processResponse });
+
+    await expect(request()).rejects.toBe(error);
+    expect(requests).toHaveLength(1);
+
+    part.text = '[{"value":1},{"value":2}]';
+    const corrected = await request();
+    expect(corrected).toMatchObject({ ...tokens, fromCache: false, response: [1, 2] });
+    await expect(request()).resolves.toMatchObject({
+      ...tokens,
+      fromCache: true,
+      response: [1, 2],
+      durationMs: corrected.durationMs,
+    });
+    expect(processResponse).toHaveBeenCalledTimes(3);
+    expect(requests).toHaveLength(2);
+  },
+);
+
+test.each(["Gemini", "Ollama"])(
+  "%s evicts only the answer rejected by a new callback",
+  async (provider) => {
+    const { requests, ask } = mockGeneration(provider);
+    await ask("keep");
+    await ask("discard");
+    const error = new Error("Invalid cached answer");
+    const processResponse = () => {
+      throw error;
+    };
+    await expect(ask("discard", { processResponse })).rejects.toBe(error);
+    expect(requests).toHaveLength(2);
+    await expect(ask("keep")).resolves.toMatchObject({ fromCache: true });
+    await expect(ask("discard")).resolves.toMatchObject({ fromCache: false });
+    expect(requests).toHaveLength(3);
+  },
+);
+
+test("Gemini pool retries a failed callback with a fresh model response", async () => {
   const requests = mockGemini();
   const processResponse = vi
     .fn((value: unknown) => String(value))
@@ -276,9 +344,9 @@ test("Gemini pool retries a failed callback against the same model response", as
   );
 
   expect(errors).toEqual([]);
-  expect(results).toMatchObject([{ result: { fromCache: true, response: '{"value":7}' } }]);
+  expect(results).toMatchObject([{ result: { fromCache: false, response: '{"value":7}' } }]);
   expect(processResponse).toHaveBeenCalledTimes(2);
-  expect(requests).toHaveLength(1);
+  expect(requests).toHaveLength(2);
 });
 
 test("Ollama retains file order, reasoning, context, SDK overrides, and processor inference", async () => {
@@ -407,7 +475,7 @@ test("malformed cached Gemini metadata is rejected and removed before caller ret
   expect(requests).toHaveLength(2);
 });
 
-test("cached embeddings validate every vector element before returning", async () => {
+test("invalid cached vector elements are rejected and evicted before retry", async () => {
   const requests: unknown[] = [];
   const options = {
     model: "invalid-cache",
@@ -433,6 +501,11 @@ test("cached embeddings validate every vector element before returning", async (
     "Invalid cached embedding",
   );
   expect(requests).toHaveLength(1);
+  await expect(getOllamaEmbedding("invalid cached vector", options)).resolves.toMatchObject({
+    embedding: [1, 2],
+    fromCache: false,
+  });
+  expect(requests).toHaveLength(2);
 });
 
 for (const provider of ["gemini", "ollama"]) {

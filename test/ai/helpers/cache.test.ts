@@ -1,39 +1,71 @@
 import { z } from "zod";
-import { test } from "vite-plus/test";
-import { deepStrictEqual as assertEquals, rejects as assertRejects } from "node:assert/strict";
-import { writeFileSync } from "node:fs";
-import { readAndProcessCache } from "../../../src/ai/helpers/cache.ts";
+import { expect, test, vi } from "vite-plus/test";
+import { existsSync, writeFileSync } from "node:fs";
+import { executeAIRequest } from "../../../src/ai/helpers/cache.ts";
 
-test("processes cached responses synchronously and asynchronously", async () => {
+const decode = (value: unknown) =>
+  z.object({ response: z.string(), fromCache: z.boolean() }).parse(value);
+
+test("writes only after processing and always reprocesses the original response", async () => {
   const cacheFile = `cache-${crypto.randomUUID()}.json`;
-  writeFileSync(cacheFile, JSON.stringify({ response: "raw", count: 1 }));
-
-  const syncResult = await readAndProcessCache(
+  const send = vi.fn(async () => ({ response: "raw", fromCache: false }));
+  const first = await executeAIRequest({
     cacheFile,
-    (value) => z.object({ response: z.unknown(), count: z.number() }).parse(value),
-    (response) => String(response).toUpperCase(),
-  );
-  const asyncResult = await readAndProcessCache(
+    send,
+    decode,
+    processResult: async (result) => {
+      await Promise.resolve();
+      expect(existsSync(cacheFile)).toBe(false);
+      return { ...result, response: result.response.toUpperCase() };
+    },
+  });
+  const second = await executeAIRequest({
     cacheFile,
-    (value) => z.object({ response: z.unknown(), count: z.number() }).parse(value),
-    async (response) => `${String(response)}-async`,
-  );
+    send,
+    decode,
+    processResult: async (result) => ({ ...result, response: `${result.response}-async` }),
+  });
 
-  assertEquals(syncResult, { response: "RAW", count: 1 });
-  assertEquals(asyncResult, { response: "raw-async", count: 1 });
+  expect(first).toEqual({ response: "RAW", fromCache: false });
+  expect(second).toEqual({ response: "raw-async", fromCache: true });
+  expect(send).toHaveBeenCalledTimes(1);
 });
 
-test("preserves a cached response when processing rejects it", async () => {
+test("does not store rejected answers and removes rejected cache entries", async () => {
   const cacheFile = `cache-${crypto.randomUUID()}.json`;
-  const original = { response: "raw" };
-  const decode = (value: unknown) => z.object({ response: z.string() }).parse(value);
+  const send = vi.fn(async () => ({ response: "raw", fromCache: false }));
   const error = new Error("Failed to process response");
-  writeFileSync(cacheFile, JSON.stringify(original));
+  const reject = () =>
+    executeAIRequest({ cacheFile, send, decode, processResult: () => Promise.reject(error) });
 
-  await assertRejects(
-    () => readAndProcessCache(cacheFile, decode, () => Promise.reject(error)),
-    error,
-  );
+  await expect(reject()).rejects.toBe(error);
+  expect(existsSync(cacheFile)).toBe(false);
+  await executeAIRequest({ cacheFile, send, decode });
+  expect(existsSync(cacheFile)).toBe(true);
+  await expect(reject()).rejects.toBe(error);
+  expect(existsSync(cacheFile)).toBe(false);
+  expect(send).toHaveBeenCalledTimes(2);
+});
 
-  assertEquals(await readAndProcessCache(cacheFile, decode), original);
+test("a late rejection leaves a newer answer at the same cache key intact", async () => {
+  const cacheFile = `cache-${crypto.randomUUID()}.json`;
+  const send = vi.fn(async () => ({ response: "old", fromCache: false }));
+  await executeAIRequest({ cacheFile, send, decode });
+  await expect(
+    executeAIRequest({
+      cacheFile,
+      send,
+      decode,
+      processResult: async () => {
+        writeFileSync(cacheFile, JSON.stringify({ response: "new", fromCache: false }));
+        throw new Error("Rejected the old answer");
+      },
+    }),
+  ).rejects.toThrow("Rejected the old answer");
+
+  await expect(executeAIRequest({ cacheFile, send, decode })).resolves.toEqual({
+    response: "new",
+    fromCache: true,
+  });
+  expect(send).toHaveBeenCalledTimes(1);
 });

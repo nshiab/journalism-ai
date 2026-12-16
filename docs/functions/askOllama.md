@@ -8,7 +8,7 @@
 
 > **askOllama**\<`TResponse`\>(`prompt`, `options?`): `Promise`\<\{ `contextWindow`: `number` \| `null`; `durationMs`: `number`; `files`: `object`[]; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number`; `prompt`: `string`; `promptTokenCount`: `number`; `response`: `TResponse`; `systemPrompt`: `string` \| `null`; `temperature`: `number`; `thinkingLevel`: `boolean` \| `"low"` \| `"medium"` \| `"high"` \| `null`; `thoughts`: `string` \| `null`; `tokensPerSecond`: `number` \| `null`; `totalTokens`: `number`; \}\>
 
-Defined in: [askOllama.ts:107](https://github.com/nshiab/journalism-ai/blob/v4.0.0/src/ai/askOllama.ts#L107)
+Defined in: [askOllama.ts:114](https://github.com/nshiab/journalism-ai/blob/v4.0.0/src/ai/askOllama.ts#L114)
 
 Interacts with a local Ollama model to perform a wide range of tasks.
 
@@ -21,9 +21,10 @@ non-default host.
 **File handling**: pass local files via `files: [{ path, type }]`. Only `"image"`
 and `"text"` types are supported for now.
 
-**Caching**: the original model response is saved in `.journalism-cache`
-before `processResponse` runs. The callback also runs on cache hits. If it
-throws or rejects, the error propagates and the original response stays cached.
+**Caching**: `processResponse` runs on fresh and cached answers. Only the
+original answer is saved in `.journalism-cache` after processing succeeds.
+If the callback throws or rejects, the entry is discarded and the next call
+requests a fresh answer.
 Set `cache: false` to disable caching.
 
 Temperature defaults to 0 for deterministic responses.
@@ -44,11 +45,17 @@ The primary text prompt.
 
 ### options?
 
+#### beforeRequest?
+
+() => `void` \| `Promise`\<`void`\>
+
+Awaited before each uncached model request. Throwing prevents dispatch.
+
 #### cache?
 
 `boolean`
 
-Cache the original model response. Defaults to true.
+Cache the original model response after successful processing. Defaults to true.
 
 #### contextWindow?
 
@@ -84,7 +91,7 @@ Extra params merged into `client.chat`.
 
 (`response`) => `TResponse` \| `Promise`\<`TResponse`\>
 
-Transform or validate the response on every call, including cache hits. Callback failures leave the original response cached.
+Transform or validate the response on every call, including cache hits. A failure discards the entry.
 
 #### schemaJson?
 
