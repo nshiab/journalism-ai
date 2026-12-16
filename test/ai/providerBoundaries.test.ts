@@ -253,7 +253,6 @@ function mockGeneration(provider: string, part = { text: "answer" }) {
     provider === "Gemini"
       ? { promptTokenCount: 10, outputTokenCount: 20, estimatedCost: 0.000465 }
       : { promptTokenCount: 2, outputTokenCount: 3 };
-  const onUsage = vi.fn();
   const ask = (
     prompt: string,
     options: {
@@ -262,30 +261,30 @@ function mockGeneration(provider: string, part = { text: "answer" }) {
     } = {},
   ) =>
     provider === "Gemini"
-      ? askGemini(prompt, { ...geminiOptions, cache: true, onUsage, ...options })
-      : askOllama(prompt, { model: "test-model", ollama, onUsage, ...options });
-  return { requests, ask, onUsage, tokens };
+      ? askGemini(prompt, { ...geminiOptions, cache: true, ...options })
+      : askOllama(prompt, { model: "test-model", ollama, ...options });
+  return { requests, ask, tokens };
 }
 
 test.each(["Gemini", "Ollama"])(
-  "%s reports usage even when parsing a fresh answer fails",
+  "%s retries malformed JSON without reusing the invalid answer",
   async (provider) => {
-    const { requests, ask, onUsage, tokens } = mockGeneration(provider, { text: "invalid JSON" });
+    const part = { text: "invalid JSON" };
+    const { requests, ask } = mockGeneration(provider, part);
     const schemaJson = { type: "array", items: { type: "object" } };
-    await expect(ask("malformed batch", { schemaJson })).rejects.toThrow(
-      "Failed to parse response as JSON",
-    );
-    expect(onUsage).toHaveBeenCalledOnce();
-    expect(onUsage).toHaveBeenCalledWith(expect.objectContaining({ ...tokens, fromCache: false }));
-    expect(requests).toHaveLength(1);
+    const request = () => ask("malformed batch", { schemaJson });
+    await expect(request()).rejects.toThrow("Failed to parse response as JSON");
+    part.text = "[]";
+    await expect(request()).resolves.toMatchObject({ response: [], fromCache: false });
+    expect(requests).toHaveLength(2);
   },
 );
 
 test.each(["Gemini", "Ollama"])(
-  "%s reports usage for a rejected batch and caches only the corrected answer",
+  "%s caches only the corrected batch and preserves its usage",
   async (provider) => {
     const part = { text: '[{"value":1}]' };
-    const { requests, ask, onUsage, tokens } = mockGeneration(provider, part);
+    const { requests, ask, tokens } = mockGeneration(provider, part);
     const rows = z.array(z.object({ value: z.number() }));
     const error = new Error("Expected two rows");
     const processResponse = vi.fn(async (response: unknown) => {
@@ -297,20 +296,18 @@ test.each(["Gemini", "Ollama"])(
     const request = () => ask("return two rows", { schemaJson, processResponse });
 
     await expect(request()).rejects.toBe(error);
-    expect(onUsage).toHaveBeenCalledBefore(processResponse);
-    expect(onUsage).toHaveBeenCalledWith(expect.objectContaining({ ...tokens, fromCache: false }));
     expect(requests).toHaveLength(1);
 
     part.text = '[{"value":1},{"value":2}]';
     const corrected = await request();
-    expect(corrected).toMatchObject({ fromCache: false, response: [1, 2] });
-    await expect(request()).resolves.toMatchObject({ fromCache: true, response: [1, 2] });
-    expect(onUsage).toHaveBeenCalledTimes(3);
-    expect(onUsage).toHaveBeenLastCalledWith({
+    expect(corrected).toMatchObject({ ...tokens, fromCache: false, response: [1, 2] });
+    await expect(request()).resolves.toMatchObject({
       ...tokens,
       fromCache: true,
+      response: [1, 2],
       durationMs: corrected.durationMs,
     });
+    expect(processResponse).toHaveBeenCalledTimes(3);
     expect(requests).toHaveLength(2);
   },
 );
@@ -318,7 +315,7 @@ test.each(["Gemini", "Ollama"])(
 test.each(["Gemini", "Ollama"])(
   "%s evicts only the answer rejected by a new callback",
   async (provider) => {
-    const { requests, ask, onUsage } = mockGeneration(provider);
+    const { requests, ask } = mockGeneration(provider);
     await ask("keep");
     await ask("discard");
     const error = new Error("Invalid cached answer");
@@ -326,7 +323,6 @@ test.each(["Gemini", "Ollama"])(
       throw error;
     };
     await expect(ask("discard", { processResponse })).rejects.toBe(error);
-    expect(onUsage).toHaveBeenLastCalledWith(expect.objectContaining({ fromCache: true }));
     expect(requests).toHaveLength(2);
     await expect(ask("keep")).resolves.toMatchObject({ fromCache: true });
     await expect(ask("discard")).resolves.toMatchObject({ fromCache: false });

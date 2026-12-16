@@ -56,21 +56,6 @@ export async function dispatchRequest<T>(
   return { result, durationMs: Date.now() - start };
 }
 
-/** Send only measurements to the usage callback, before parsing or validation can fail. */
-export function generationUsage({
-  fromCache,
-  promptTokenCount,
-  outputTokenCount,
-  durationMs,
-}: {
-  fromCache: boolean;
-  promptTokenCount: number;
-  outputTokenCount: number;
-  durationMs: number;
-}) {
-  return { fromCache, promptTokenCount, outputTokenCount, durationMs };
-}
-
 /** Preserve the original answer even when a callback mutates its input. */
 export async function processGeneration<T extends { response: unknown }>(
   result: T,

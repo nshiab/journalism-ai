@@ -13,7 +13,6 @@ import {
 import {
   dispatchRequest,
   executeAIRequest,
-  generationUsage,
   initCache,
   processGeneration,
 } from "./helpers/cache.ts";
@@ -67,6 +66,7 @@ export type AskGeminiOptions<ResponseValue = unknown> = NonNullable<
  * **Cost estimates**: `estimatedCost` uses regular global USD list rates for
  * supported models, including for reasoning tokens. Those rates apply to the
  * estimate during promotions. Cached responses retain their original estimate.
+ * Estimates exclude failed attempts, which may still incur charges.
  *
  * Thinking defaults to `"low"` when neither thinking option is supplied.
  * If the call fails with a thinking configuration error, pass a supported
@@ -229,14 +229,6 @@ export default function askGemini<ResponseValue = unknown>(
     cache?: boolean;
     /** Awaited before each uncached model request. Throwing prevents dispatch. */
     beforeRequest?: () => Promise<void> | void;
-    /** Observe original usage before processing, even on cache hits or if the callback rejects the answer. */
-    onUsage?: (usage: {
-      fromCache: boolean;
-      promptTokenCount: number;
-      outputTokenCount: number;
-      durationMs: number;
-      estimatedCost: number | null;
-    }) => void | Promise<void>;
     /** Transform or validate the model response on every call, including cache hits. A failure discards the entry. */
     processResponse?: (response: unknown) => ResponseValue | Promise<ResponseValue>;
     thinkingBudget?: number;
@@ -469,15 +461,7 @@ export default async function askGemini(
   return executeAIRequest<GeminiDetailedResponse>({
     cacheFile: cache?.cacheFile,
     decode: (value) => geminiCachedResponse.parse(value),
-    async processResult(result) {
-      await options.onUsage?.({ ...generationUsage(result), estimatedCost: result.estimatedCost });
-      if (!result.fromCache) {
-        result.response = processResponse(result.response, {
-          parseJson: Boolean(options.schemaJson),
-        });
-      }
-      return processGeneration(result, options.processResponse);
-    },
+    processResult: (result) => processGeneration(result, options.processResponse),
     send: async () => {
       const scheduleRequest = options.scheduleRequest;
       if (scheduleRequest) {
@@ -518,7 +502,7 @@ export default async function askGemini(
 
       const hasAudio = options.files?.some((f) => f.type === "audio") ?? false;
       return {
-        response: returnedResponse,
+        response: processResponse(returnedResponse, { parseJson: Boolean(options.schemaJson) }),
         prompt,
         systemPrompt: options.systemPrompt ?? null,
         webSearch,

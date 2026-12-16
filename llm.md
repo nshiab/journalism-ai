@@ -94,6 +94,7 @@ web in real time (extra API cost).
 **Cost estimates**: `estimatedCost` uses regular global USD list rates for
 supported models, including for reasoning tokens. Those rates apply to the
 estimate during promotions. Cached responses retain their original estimate.
+Estimates exclude failed attempts, which may still incur charges.
 
 Thinking defaults to `"low"` when neither thinking option is supplied.
 If the call fails with a thinking configuration error, pass a supported
@@ -169,12 +170,6 @@ GCP location; defaults to `AI_LOCATION` env var.
 `string`
 
 Model name; defaults to `AI_MODEL` env var.
-
-###### onUsage?
-
-(`usage`) => `void` \| `Promise`\<`void`\>
-
-Observe original usage before processing, even on cache hits or if the callback rejects the answer.
 
 ###### processResponse?
 
@@ -340,7 +335,7 @@ console.log(result.response);
 
 > **askGeminiPool**\<`TResponse`\>(`requests`, `poolSize`, `poolOptions?`): `Promise`\<\{ `errors`: `object`[]; `results`: `object`[]; \}\>
 
-Defined in: [askGeminiPool.ts:146](https://github.com/nshiab/journalism-ai/blob/v4.0.0/src/ai/askGeminiPool.ts#L146)
+Defined in: [askGeminiPool.ts:147](https://github.com/nshiab/journalism-ai/blob/v4.0.0/src/ai/askGeminiPool.ts#L147)
 
 Processes multiple Gemini requests concurrently using a pool of workers. This function wraps [askGemini](#askgemini) and manages parallel execution, retries, progress logging, and error handling for batch operations.
 
@@ -350,6 +345,7 @@ With caching enabled, `processResponse` runs on both fresh and cached answers.
 The pool caches the original answer only after processing succeeds. If the
 callback throws or rejects, the pool discards that answer and requests a
 fresh one on retry. Set `options.cache: false` to bypass the cache.
+Summing the returned cost estimates excludes failed attempts, even when a retry succeeds.
 
 **Thinking** defaults to `"low"` for each request. To override it, set a
 supported `thinkingLevel` or `thinkingBudget` in that request's `options`.
@@ -507,7 +503,7 @@ for (const r of results) {
 
 > **askOllama**\<`TResponse`\>(`prompt`, `options?`): `Promise`\<\{ `contextWindow`: `number` \| `null`; `durationMs`: `number`; `files`: `object`[]; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number`; `prompt`: `string`; `promptTokenCount`: `number`; `response`: `TResponse`; `systemPrompt`: `string` \| `null`; `temperature`: `number`; `thinkingLevel`: `boolean` \| `"low"` \| `"medium"` \| `"high"` \| `null`; `thoughts`: `string` \| `null`; `tokensPerSecond`: `number` \| `null`; `totalTokens`: `number`; \}\>
 
-Defined in: [askOllama.ts:115](https://github.com/nshiab/journalism-ai/blob/v4.0.0/src/ai/askOllama.ts#L115)
+Defined in: [askOllama.ts:114](https://github.com/nshiab/journalism-ai/blob/v4.0.0/src/ai/askOllama.ts#L114)
 
 Interacts with a local Ollama model to perform a wide range of tasks.
 
@@ -585,12 +581,6 @@ Custom `Ollama` instance targeting a specific host.
 `Partial`\<`ChatRequest`\>
 
 Extra params merged into `client.chat`.
-
-###### onUsage?
-
-(`usage`) => `void` \| `Promise`\<`void`\>
-
-Observe original usage before processing, even on cache hits or if the callback rejects the answer.
 
 ###### processResponse?
 

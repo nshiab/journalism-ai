@@ -36,6 +36,7 @@ web in real time (extra API cost).
 **Cost estimates**: `estimatedCost` uses regular global USD list rates for
 supported models, including for reasoning tokens. Those rates apply to the
 estimate during promotions. Cached responses retain their original estimate.
+Estimates exclude failed attempts, which may still incur charges.
 
 Thinking defaults to `"low"` when neither thinking option is supplied.
 If the call fails with a thinking configuration error, pass a supported
@@ -111,12 +112,6 @@ GCP location; defaults to `AI_LOCATION` env var.
 `string`
 
 Model name; defaults to `AI_MODEL` env var.
-
-#### onUsage?
-
-(`usage`) => `void` \| `Promise`\<`void`\>
-
-Observe original usage before processing, even on cache hits or if the callback rejects the answer.
 
 #### processResponse?
 

@@ -7,7 +7,6 @@ import { fromJSONSchema, z } from "zod";
 import {
   dispatchRequest,
   executeAIRequest,
-  generationUsage,
   initCache,
   processGeneration,
 } from "./helpers/cache.ts";
@@ -124,13 +123,6 @@ export default function askOllama<TResponse = unknown>(
     cache?: boolean;
     /** Awaited before each uncached model request. Throwing prevents dispatch. */
     beforeRequest?: () => Promise<void> | void;
-    /** Observe original usage before processing, even on cache hits or if the callback rejects the answer. */
-    onUsage?: (usage: {
-      fromCache: boolean;
-      promptTokenCount: number;
-      outputTokenCount: number;
-      durationMs: number;
-    }) => void | Promise<void>;
     contextWindow?: number;
     thinkingLevel?: boolean | "low" | "medium" | "high";
     temperature?: number;
@@ -239,12 +231,8 @@ export default async function askOllama(
   return executeAIRequest<OllamaDetailedResponse>({
     cacheFile: cache?.cacheFile,
     decode: (value) => ollamaCachedResponse.parse(value),
-    async processResult(result) {
-      await options.onUsage?.(generationUsage(result));
-      const response = result.fromCache
-        ? result.response
-        : processResponse(result.response, { parseJson: hasSchema });
-      result.response = validateStructuredResponse(response, options.schemaJson);
+    processResult(result) {
+      result.response = validateStructuredResponse(result.response, options.schemaJson);
       return processGeneration(result, options.processResponse);
     },
     send: async () => {
@@ -256,7 +244,7 @@ export default async function askOllama(
       const outputTokenCount = result.eval_count ?? 0;
       const totalTokens = promptTokenCount + outputTokenCount;
       return {
-        response: result.message.content ?? "",
+        response: processResponse(result.message.content ?? "", { parseJson: hasSchema }),
         prompt,
         systemPrompt: options.systemPrompt ?? null,
         thinkingLevel: options.thinkingLevel ?? null,
