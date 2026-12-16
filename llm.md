@@ -38,48 +38,6 @@ agents, run:
 npx @nshiab/setup-data-project
 ```
 
-## Migrating embeddings from v3 to v4
-
-Choose the provider by function name. Both functions default to
-`AI_EMBEDDINGS_MODEL`. They return an object with the vector in `result.embedding`.
-
-```ts
-// v3
-import { getEmbedding } from "@nshiab/journalism-ai";
-
-const vector = await getEmbedding("Local reporting matters.", {
-  provider: "ollama",
-  model: "nomic-embed-text",
-});
-```
-
-```ts
-// v4
-import { getGeminiEmbedding, getOllamaEmbedding } from "@nshiab/journalism-ai";
-
-const result = await getOllamaEmbedding("Local reporting matters.", {
-  model: "nomic-embed-text",
-});
-const vector = result.embedding;
-
-const report = await getGeminiEmbedding("gs://investigation/report.pdf", {
-  vertex: true,
-  model: "gemini-embedding-2",
-  file: { type: "pdf" },
-});
-console.log(report.embedding, report.totalTokens, report.estimatedCost);
-```
-
-Use `getGeminiEmbedding()` for both the Developer API and Vertex AI. If
-`AI_PROJECT` and `AI_LOCATION` are set, pass `vertex: false` to use `AI_KEY` with
-the Developer API. The embedding functions no longer use
-`AI_EMBEDDINGS_PROVIDER` or `OLLAMA` to select a provider.
-
-Cache hits preserve the original usage and estimate. Check `fromCache` before
-adding costs across calls. Older vector-only entries have `null` measurements.
-Use `getEmbeddingIdentity()` with the same provider and
-settings to check whether saved vectors are compatible with a new query.
-
 ## Documentation
 
 - [Documentation](https://nshiab.github.io/journalism-ai/)
@@ -685,7 +643,7 @@ console.log(`${result.totalTokens} tokens in ${result.durationMs}ms`);
 
 > **getEmbeddingIdentity**(`options?`, `environment?`): \{ `backend`: `"gemini-api"`; `model`: `string`; `provider`: `"gemini"`; `schemaVersion`: `2`; \} \| \{ `backend`: `"vertex"`; `location?`: `string`; `model`: `string`; `project?`: `string`; `provider`: `"gemini"`; `schemaVersion`: `2`; \} \| \{ `backend`: `"ollama"`; `contextWindow?`: `number`; `endpoint`: `string`; `model`: `string`; `provider`: `"ollama"`; `schemaVersion`: `2`; \}
 
-Defined in: getEmbeddingIdentity.ts:51
+Defined in: [getEmbeddingIdentity.ts:51](https://github.com/nshiab/journalism-ai/blob/v3.0.11/src/ai/getEmbeddingIdentity.ts#L51)
 
 Returns the canonical, non-secret identity for an embedding request.
 Downstream persisted data can compare this value to decide whether vectors
@@ -791,7 +749,7 @@ const identity = getEmbeddingIdentity({
 
 > **getGeminiEmbedding**(`input`, `options?`): `Promise`\<\{ `durationMs`: `number` \| `null`; `embedding`: `number`[]; `estimatedCost`: `number` \| `null`; `fromCache`: `boolean`; `model`: `string`; `promptTokenCount`: `number` \| `null`; `totalTokens`: `number` \| `null`; \}\>
 
-Defined in: getGeminiEmbedding.ts:66
+Defined in: [getGeminiEmbedding.ts:66](https://github.com/nshiab/journalism-ai/blob/v3.0.11/src/ai/getGeminiEmbedding.ts#L66)
 
 Gets one embedding for text or a file with the Gemini Developer API or
 Google Cloud Agent Platform (Vertex AI).
@@ -931,7 +889,7 @@ console.log(clip.embedding);
 
 > **getOllamaEmbedding**(`input`, `options?`): `Promise`\<\{ `durationMs`: `number` \| `null`; `embedding`: `number`[]; `fromCache`: `boolean`; `model`: `string`; `promptTokenCount`: `number` \| `null`; `totalTokens`: `number` \| `null`; \}\>
 
-Defined in: getOllamaEmbedding.ts:37
+Defined in: [getOllamaEmbedding.ts:37](https://github.com/nshiab/journalism-ai/blob/v3.0.11/src/ai/getOllamaEmbedding.ts#L37)
 
 Gets one embedding for text or a local file using Ollama.
 
