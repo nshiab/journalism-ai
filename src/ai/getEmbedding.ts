@@ -2,33 +2,22 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { GoogleGenAI } from "@google/genai";
 import ollama from "ollama";
 import crypto from "node:crypto";
-import {
-  type GetEmbeddingOptions,
-  type OllamaEmbeddingClient,
-  resolveEmbeddingRequest,
-} from "./embeddingOptions.ts";
+import { type OllamaEmbeddingClient, resolveEmbeddingRequest } from "./embeddingOptions.ts";
 import formatDuration from "./helpers/formatDuration.ts";
 import readEmbeddingFile from "./helpers/readEmbeddingFile.ts";
 import readVertexCredentials from "./helpers/readVertexCredentials.ts";
 
 /**
- * Generates one embedding for literal text or the contents of one local file.
- * Without `file`, even a path is embedded as literal text. With `file`, the
- * file is read locally and its contents are sent to the selected provider.
- * Use the same model and deployment to compare a text query with file embeddings.
+ * Generates one embedding for text or the contents of a local file.
  *
  * **Files**
  *
- * - Pass `file: { type: "text" }` for UTF-8 files.
- * - Gemini Embedding 2 supports images, audio (MP3 or WAV), video (MP4 or MPEG)
- *   and PDFs. Use a matching filename extension for images, audio and video.
- *   Set `file.videoMetadata` on videos to select a clip or sampling rate.
- * - Ollama accepts images and audio with compatible models. Use PNG or JPEG
- *   for images and WAV for audio with EmbeddingGemma 2. Ollama 0.40.22 rejects
- *   MP3 audio. PDF and video inputs
- *   throw before any request. Files are never converted or split.
- * - File cache entries depend on the bytes, media type and video settings.
- *   Replacing a file invalidates its cached result.
+ * Set `file.type` to `"text"`, `"image"`, `"audio"`, `"video"` or `"pdf"`.
+ * Text files are read as UTF-8. Supported formats depend on the provider and model.
+ * For Gemini, use the matching filename extension for images, audio and video.
+ * For video, `file.videoMetadata` accepts `startOffset` and `endOffset` as
+ * durations such as `"5s"`, and `fps` as frames per second.
+ * Ollama accepts text, image and audio inputs. Files are sent without conversion.
  *
  * **Authentication**:
  * With no explicit provider, credentials, model information, and provider selection come from environment variables (`AI_KEY`, `AI_PROJECT`, `AI_LOCATION`, `AI_EMBEDDINGS_MODEL`, `AI_EMBEDDINGS_PROVIDER`). Providerless options intentionally contain only fields shared by every provider.
@@ -38,11 +27,12 @@ import readVertexCredentials from "./helpers/readVertexCredentials.ts";
  * To use a local model with Ollama, pass `provider: "ollama"`, or set `AI_EMBEDDINGS_PROVIDER=ollama` (the legacy `OLLAMA` environment variable is also supported), and ensure Ollama is running. A custom `Ollama` client can be passed in the provider-specific `ollama` option.
  *
  * **Caching**:
- * Responses are cached by default in a local `.journalism-cache` directory. If the same request is made again, the cached response will be returned, avoiding redundant API calls. Explicit Vertex AI service accounts use separate cache entries per account and deployment. Set `cache` to `false` to disable caching. Remember to add `.journalism-cache` to your `.gitignore` file.
+ * Responses are cached by default in a local `.journalism-cache` directory. The cache key includes a hash of the file contents, the media type and any video settings. Explicit Vertex AI service accounts use separate cache entries per account and deployment. Set `cache` to `false` to disable caching. Remember to add `.journalism-cache` to your `.gitignore` file.
  *
  * **Options:**
  * - `provider`: Explicitly selects Gemini/Vertex or Ollama. When omitted, `AI_EMBEDDINGS_PROVIDER` is used, then the legacy `OLLAMA` fallback, then Gemini.
- * - `model`: The specific embedding model to use (e.g., 'text-embedding-004'). Defaults to the `AI_EMBEDDINGS_MODEL` environment variable.
+ * - `model`: The embedding model to use. Defaults to the `AI_EMBEDDINGS_MODEL` environment variable.
+ * - `file`: Provide the type to read the input as a local file.
  * - `apiKey`: Your Gemini API or Vertex Express Mode API key. Defaults to the `AI_KEY` environment variable.
  * - `credentials`: For Vertex AI with `provider: "gemini"` and `vertex: true`, pass a service-account JSON file path or an object with `email` and `privateKey`. Requires a project and location and cannot be combined with `apiKey`.
  * - `vertex`: If `true`, explicitly selects the Vertex AI backend for the Google provider.
@@ -141,7 +131,89 @@ import readVertexCredentials from "./helpers/readVertexCredentials.ts";
  */
 export default async function getEmbedding(
   text: string,
-  options: GetEmbeddingOptions = {},
+  options: {
+    /** Defaults to `AI_EMBEDDINGS_MODEL`. */
+    model?: string;
+    /** Read a local file of the specified type. */
+    file?:
+      | { type: "text" | "image" | "audio" | "pdf"; videoMetadata?: never }
+      | {
+          type: "video";
+          /** Select a clip or change the sampling rate. */
+          videoMetadata?: {
+            /** Start of the clip, for example `"2s"`. */
+            startOffset?: string;
+            /** End of the clip, for example `"5s"`. */
+            endOffset?: string;
+            /** Frames sampled per second. */
+            fps?: number;
+          };
+        };
+    /** Cache embeddings locally. Defaults to true. */
+    cache?: boolean;
+    /** Log request and timing information. */
+    verbose?: boolean;
+    /** Runs before each uncached request. Throwing prevents dispatch. */
+    beforeRequest?: () => Promise<void> | void;
+  } & (
+    | {
+        /** Omit the provider to use environment variables. */
+        provider?: never;
+        vertex?: never;
+        apiKey?: never;
+        credentials?: never;
+        project?: never;
+        location?: never;
+        ollama?: never;
+        contextWindow?: never;
+      }
+    | {
+        provider: "gemini";
+        vertex?: false;
+        /** Gemini API key. Defaults to `AI_KEY`. */
+        apiKey?: string;
+        credentials?: never;
+        project?: never;
+        location?: never;
+        ollama?: never;
+        contextWindow?: never;
+      }
+    | {
+        provider: "gemini";
+        vertex: true;
+        /** Vertex Express Mode API key. */
+        apiKey?: string;
+        /** Service-account JSON path or credentials. Use without an API key. */
+        credentials?: { email: string; privateKey: string } | string;
+        /** Defaults to `AI_PROJECT`. */
+        project?: string;
+        /** Defaults to `AI_LOCATION`. */
+        location?: string;
+        ollama?: never;
+        contextWindow?: never;
+      }
+    | {
+        provider: "ollama";
+        /** Custom Ollama client. */
+        ollama?: {
+          /** Non-secret endpoint for custom adapters. */
+          embeddingEndpoint?: string;
+          /** For media, adapters receive base64 in `input.image` or `input.audio`. */
+          embed(request: {
+            model: string;
+            input: string;
+            options?: { num_ctx?: number };
+          }): Promise<{ embeddings: number[][] }>;
+        };
+        /** Context-window size sent to Ollama. */
+        contextWindow?: number;
+        apiKey?: never;
+        credentials?: never;
+        vertex?: never;
+        project?: never;
+        location?: never;
+      }
+  ) = {},
 ): Promise<number[]> {
   const start = Date.now();
   const resolved = resolveEmbeddingRequest(options);

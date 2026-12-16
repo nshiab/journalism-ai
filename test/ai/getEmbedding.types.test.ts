@@ -1,5 +1,5 @@
 import { test, expectTypeOf } from "vite-plus/test";
-import { getEmbedding } from "../../src/index.ts";
+import { getEmbedding, getEmbeddingIdentity } from "../../src/index.ts";
 type GetEmbeddingOptions = NonNullable<Parameters<typeof getEmbedding>[1]>;
 import { Ollama } from "ollama";
 
@@ -68,4 +68,10 @@ test("files need an explicit type and only videos accept metadata", () => {
     provider: "ollama";
     ollama: { embed(request: { input: string }): Promise<{ embeddings: number[][] }> };
   }>().toExtend<GetEmbeddingOptions>();
+});
+
+test("both public embedding functions accept the same options", () => {
+  expectTypeOf<
+    NonNullable<Parameters<typeof getEmbeddingIdentity>[0]>
+  >().toEqualTypeOf<GetEmbeddingOptions>();
 });

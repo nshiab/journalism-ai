@@ -152,7 +152,7 @@ test.each([false, true])(
   },
 );
 
-test("file cache tracks bytes, MIME type and clip settings separately from vector identity", async () => {
+test("file cache tracks MIME type and clip settings separately from vector identity", async () => {
   vi.stubEnv("AI_EMBEDDINGS_PROVIDER", "gemini");
   vi.stubEnv("AI_LOCATION", undefined);
   vi.stubEnv("AI_KEY", "test");
@@ -174,10 +174,38 @@ test("file cache tracks bytes, MIME type and clip settings separately from vecto
   expect(beforeRequest).toHaveBeenCalledTimes(1);
   await getEmbedding("copy.mpeg", options);
   await getEmbedding(path, { ...options, file: { type: "video", videoMetadata: { fps: 2 } } });
-  writeFileSync(path, "replacement");
-  await getEmbedding(path, options);
+  await getEmbedding(path, {
+    ...options,
+    file: { type: "video", videoMetadata: { fps: 1, startOffset: "1s" } },
+  });
   expect(requests).toHaveLength(4);
   expect(beforeRequest).toHaveBeenCalledTimes(4);
+});
+
+test("replacing a file with different bytes at the same path selects a new cache entry", async () => {
+  const path = "report.txt";
+  const inputs: string[] = [];
+  const options: GetEmbeddingOptions = {
+    provider: "ollama",
+    model: "local",
+    file: { type: "text" },
+    ollama: {
+      embeddingEndpoint: "http://example.test:11434",
+      async embed({ input }) {
+        inputs.push(input);
+        return { embeddings: [[inputs.length]] };
+      },
+    },
+  };
+
+  writeFileSync(path, "first");
+  expect(await getEmbedding(path, options)).toEqual([1]);
+  writeFileSync(path, "other");
+  expect(await getEmbedding(path, options)).toEqual([2]);
+  expect(await getEmbedding(path, options)).toEqual([2]);
+  writeFileSync(path, "first");
+  expect(await getEmbedding(path, options)).toEqual([1]);
+  expect(inputs).toEqual(["first", "other"]);
 });
 
 test("a custom Ollama adapter receives base64 media and the cache distinguishes the same bytes by type", async () => {
