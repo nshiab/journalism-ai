@@ -709,7 +709,7 @@ Defaults to `AI_EMBEDDINGS_MODEL`.
 
 ###### provider?
 
-`"gemini"` \| `"ollama"`
+`"ollama"` \| `"gemini"`
 
 Defaults to AI_EMBEDDINGS_PROVIDER, then OLLAMA, then Gemini.
 
@@ -749,7 +749,7 @@ const identity = getEmbeddingIdentity({
 
 > **getGeminiEmbedding**(`input`, `options?`): `Promise`\<\{ `durationMs`: `number` \| `null`; `embedding`: `number`[]; `estimatedCost`: `number` \| `null`; `fromCache`: `boolean`; `model`: `string`; `promptTokenCount`: `number` \| `null`; `totalTokens`: `number` \| `null`; \}\>
 
-Defined in: [getGeminiEmbedding.ts:66](https://github.com/nshiab/journalism-ai/blob/v3.0.11/src/ai/getGeminiEmbedding.ts#L66)
+Defined in: [getGeminiEmbedding.ts:62](https://github.com/nshiab/journalism-ai/blob/v3.0.11/src/ai/getGeminiEmbedding.ts#L62)
 
 Gets one embedding for text or a file with the Gemini Developer API or
 Google Cloud Agent Platform (Vertex AI).
@@ -761,11 +761,8 @@ with an explicit API key for Vertex Express Mode.
 
 Set `file.type` explicitly. Local text is read as UTF-8. Use a
 matching extension for images, audio and videos. Supported formats depend on
-the model. Vertex AI reads accessible `gs://` objects directly. The Developer
-API first [registers the object](https://aistudio.google.com/docs/file-input-methods#registration)
-with the Files API using Application Default Credentials. Use an API key
-from the same project and grant its Gemini API service agent Storage Object
-Viewer access to the bucket.
+the model. Cloud Storage files (`gs://`) require Vertex AI. Use a local file
+with the Gemini Developer API.
 
 Results are saved in `.journalism-cache` by default. Local files
 are keyed by content, type and video settings. Remote files are cached by URI.
@@ -782,7 +779,7 @@ A cache hit preserves the original timing, token counts and estimate.
 
 `string`
 
-Text, or a local path or Cloud Storage URI when `file` is set.
+Text, a local file path or a Cloud Storage URI (Vertex AI only).
 
 ##### options?
 
@@ -798,7 +795,7 @@ Developer API or Vertex Express Mode key. Defaults to `AI_KEY` for API key authe
 
 () => `void` \| `Promise`\<`void`\>
 
-Awaited before each uncached request, including file registration. Throwing prevents dispatch.
+Awaited before each uncached request. Throwing prevents dispatch.
 
 ###### cache?
 

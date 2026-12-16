@@ -25,7 +25,7 @@ export async function prepareEmbedding(
   const file =
     options.file === undefined
       ? undefined
-      : await readEmbeddingFile(input, options.file, identity.provider);
+      : await readEmbeddingFile(input, options.file, identity.backend);
   if (options.verbose) {
     console.log(`\n${file ? "File" : "Text"} for ${identity.model}:`);
     console.log(input.length > 50 ? `${input.slice(0, 50)}...` : input);

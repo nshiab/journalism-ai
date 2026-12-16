@@ -1,5 +1,4 @@
 import { GoogleGenAI, type Part } from "@google/genai";
-import { GoogleAuth } from "google-auth-library";
 import { getEmbeddingIdentity } from "./getEmbeddingIdentity.ts";
 import { prepareEmbedding, saveEmbedding } from "./helpers/embeddingCache.ts";
 import estimateGeminiEmbeddingCost from "./helpers/estimateGeminiEmbeddingCost.ts";
@@ -16,11 +15,8 @@ import readVertexCredentials from "./helpers/readVertexCredentials.ts";
  *
  * Set `file.type` explicitly. Local text is read as UTF-8. Use a
  * matching extension for images, audio and videos. Supported formats depend on
- * the model. Vertex AI reads accessible `gs://` objects directly. The Developer
- * API first [registers the object](https://aistudio.google.com/docs/file-input-methods#registration)
- * with the Files API using Application Default Credentials. Use an API key
- * from the same project and grant its Gemini API service agent Storage Object
- * Viewer access to the bucket.
+ * the model. Cloud Storage files (`gs://`) require Vertex AI. Use a local file
+ * with the Gemini Developer API.
  *
  * Results are saved in `.journalism-cache` by default. Local files
  * are keyed by content, type and video settings. Remote files are cached by URI.
@@ -58,7 +54,7 @@ import readVertexCredentials from "./helpers/readVertexCredentials.ts";
  * });
  * console.log(clip.embedding);
  * ```
- * @param input Text, or a local path or Cloud Storage URI when `file` is set.
+ * @param input Text, a local file path or a Cloud Storage URI (Vertex AI only).
  * @param options Model, authentication, file and request settings.
  * @returns The vector, model, cache status, timing, token counts and estimated USD cost.
  * @category AI
@@ -97,7 +93,7 @@ export default async function getGeminiEmbedding(
     cache?: boolean;
     /** Log input and timing information. */
     verbose?: boolean;
-    /** Awaited before each uncached request, including file registration. Throwing prevents dispatch. */
+    /** Awaited before each uncached request. Throwing prevents dispatch. */
     beforeRequest?: () => Promise<void> | void;
   } = {},
 ): Promise<{
@@ -148,27 +144,12 @@ export default async function getGeminiEmbedding(
 
   let contents: string | { parts: Part[] };
   if (file?.uri !== undefined) {
-    let fileUri = file.uri;
-    if (!vertex) {
-      const auth = new GoogleAuth({
-        scopes: [
-          "https://www.googleapis.com/auth/devstorage.read_only",
-          "https://www.googleapis.com/auth/cloud-platform",
-        ],
-      });
-      await beforeRequest?.();
-      const registration = await client.files.registerFiles({
-        auth,
-        uris: [file.uri],
-        config: { httpOptions: { apiVersion: "v1beta" } },
-      });
-      const uri = registration.files?.[0]?.uri;
-      if (!uri) throw new Error("Gemini Files API did not return a registered file URI.");
-      fileUri = uri;
-    }
     contents = {
       parts: [
-        { fileData: { fileUri, mimeType: file.mimeType }, videoMetadata: file.videoMetadata },
+        {
+          fileData: { fileUri: file.uri, mimeType: file.mimeType },
+          videoMetadata: file.videoMetadata,
+        },
       ],
     };
   } else if (file?.mimeType) {

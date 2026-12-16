@@ -44,26 +44,29 @@ function googleMimeType(path: string, type: "image" | "audio" | "video" | "pdf")
 export default async function readEmbeddingFile(
   path: string,
   file: z.input<typeof fileOptions>,
-  provider: "gemini" | "ollama",
+  backend: "gemini-api" | "vertex" | "ollama",
 ) {
   const result = fileOptions.safeParse(file);
   if (!result.success) {
     throw new Error(`Invalid embedding file options: ${result.error.message}`);
   }
   const { type } = result.data;
-  if (provider === "ollama" && (type === "pdf" || type === "video")) {
+  if (backend === "ollama" && (type === "pdf" || type === "video")) {
     throw new Error(`Ollama does not support ${type} files for embeddings.`);
   }
-  const remote = path.startsWith("gs://");
-  if (remote && provider === "ollama") {
-    throw new Error("Ollama embeddings require a local file.");
-  }
   const videoMetadata = type === "video" ? result.data.videoMetadata : undefined;
-  if (remote) {
+  if (path.startsWith("gs://")) {
+    if (backend === "ollama") {
+      throw new Error("Ollama embeddings require a local file.");
+    }
+    if (backend !== "vertex") {
+      throw new Error(
+        "Cloud Storage (gs://) files require Vertex AI. Set vertex: true or use a local file.",
+      );
+    }
     const mimeType = type === "text" ? "text/plain" : googleMimeType(new URL(path).pathname, type);
     return { uri: path, type, mimeType, videoMetadata };
   }
-  const mimeType =
-    provider === "gemini" && type !== "text" ? googleMimeType(path, type) : undefined;
+  const mimeType = backend !== "ollama" && type !== "text" ? googleMimeType(path, type) : undefined;
   return { bytes: await readFile(path), type, mimeType, videoMetadata };
 }

@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { GoogleAuth } from "google-auth-library";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 import { getEmbeddingIdentity, getGeminiEmbedding, getOllamaEmbedding } from "../../src/index.ts";
 
@@ -9,19 +8,16 @@ const apiKey = "test-key";
 const videoMetadata = { startOffset: "2s", endOffset: "4s", fps: 1 };
 
 afterEach(() => {
-  vi.restoreAllMocks();
   vi.unstubAllGlobals();
-  vi.unstubAllEnvs();
 });
 
 function mockGoogle(...responses: unknown[]) {
-  const requests: { path: string; body: unknown; authorization: string | null }[] = [];
+  const requests: { path: string; body: unknown }[] = [];
   vi.stubGlobal("fetch", async (url: string | URL | Request, init?: RequestInit) => {
     if (typeof init?.body !== "string") throw new Error("Expected a JSON request");
     requests.push({
       path: new URL(url instanceof Request ? url.url : url).pathname,
       body: JSON.parse(init.body),
-      authorization: new Headers(init.headers).get("authorization"),
     });
     return Response.json(responses.shift());
   });
@@ -77,60 +73,36 @@ test("Vertex sends the bucket URI and clip directly and preserves the original u
   expect(requests).toHaveLength(4);
 });
 
-test("Developer API registers a bucket object before embedding and skips both requests on cache hits", async () => {
-  vi.stubEnv("GOOGLE_GENAI_API_VERSION", undefined);
-  const auth = vi
-    .spyOn(GoogleAuth.prototype, "getRequestHeaders")
-    .mockResolvedValue(new Headers({ authorization: "Bearer test" }));
-  const uri = "gs://investigation/photo.png";
-  const registered = "https://generativelanguage.googleapis.com/v1beta/files/registered";
-  const requests = mockGoogle(
-    { files: [{ uri: registered }] },
-    {
-      embeddings: [{ values: [1, 2] }],
-      usageMetadata: { promptTokenCount: 258, totalTokenCount: 258 },
-    },
-  );
-  const beforeRequest = vi.fn();
-  const options = { model, apiKey, beforeRequest, file: { type: "image" } } satisfies NonNullable<
-    Parameters<typeof getGeminiEmbedding>[1]
-  >;
-  const first = await getGeminiEmbedding(uri, options);
-  expect(first.estimatedCost).toBe((258 * 0.45) / 1_000_000);
-  expect(await getGeminiEmbedding(uri, options)).toEqual({ ...first, fromCache: true });
-  expect(beforeRequest).toHaveBeenCalledTimes(2);
-  expect(auth).toHaveBeenCalledTimes(1);
-  expect(requests).toMatchObject([
-    { path: "/v1beta/files:register", body: { uris: [uri] }, authorization: "Bearer test" },
-    {
-      path: "/v1/models/gemini-embedding-2:batchEmbedContents",
-      authorization: null,
-      body: {
-        requests: [
-          { content: { parts: [{ fileData: { fileUri: registered, mimeType: "image/png" } }] } },
-        ],
-      },
-    },
-  ]);
-});
+test.each([true, false])(
+  "Developer API rejects bucket files before pacing or dispatch with cache=%s",
+  async (cache) => {
+    const requests = mockGoogle();
+    const beforeRequest = vi.fn();
+    await expect(
+      getGeminiEmbedding("gs://investigation/report.pdf", {
+        apiKey,
+        model,
+        cache,
+        beforeRequest,
+        file: { type: "pdf" },
+      }),
+    ).rejects.toThrow("Cloud Storage (gs://) files require Vertex AI");
+    expect(beforeRequest).not.toHaveBeenCalled();
+    expect(requests).toHaveLength(0);
+  },
+);
 
-test("registration failure prevents embedding and leaves the request retryable", async () => {
-  vi.spyOn(GoogleAuth.prototype, "getRequestHeaders").mockResolvedValue(new Headers());
-  const requests = mockGoogle(
-    { files: [] },
-    { files: [{ uri: "files/retry" }] },
-    { embeddings: [{ values: [1] }] },
-  );
-  const embed = () =>
-    getGeminiEmbedding("gs://investigation/report.pdf", { apiKey, model, file: { type: "pdf" } });
-  await expect(embed()).rejects.toThrow("registered file URI");
-  await expect(embed()).resolves.toMatchObject({
+test("Developer API treats a bucket URI without a file option as text and preserves missing usage", async () => {
+  const requests = mockGoogle({ embeddings: [{ values: [1] }] });
+  const input = "gs://investigation/report.pdf";
+  await expect(getGeminiEmbedding(input, { apiKey, model })).resolves.toMatchObject({
+    embedding: [1],
     fromCache: false,
     promptTokenCount: null,
     totalTokens: null,
     estimatedCost: null,
   });
-  expect(requests).toHaveLength(3);
+  expect(requests[0].body).toMatchObject({ requests: [{ content: { parts: [{ text: input }] } }] });
 });
 
 test("reads token counts from the Vertex predict response when usageMetadata is absent", async () => {

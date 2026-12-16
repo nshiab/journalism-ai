@@ -74,7 +74,7 @@ Defaults to `AI_EMBEDDINGS_MODEL`.
 
 #### provider?
 
-`"gemini"` \| `"ollama"`
+`"ollama"` \| `"gemini"`
 
 Defaults to AI_EMBEDDINGS_PROVIDER, then OLLAMA, then Gemini.
 
