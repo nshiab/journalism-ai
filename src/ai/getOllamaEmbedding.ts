@@ -1,6 +1,7 @@
+import { dispatchRequest } from "./helpers/cache.ts";
 import ollama from "ollama";
 import { getEmbeddingIdentity } from "./getEmbeddingIdentity.ts";
-import { prepareEmbedding, saveEmbedding } from "./helpers/embeddingCache.ts";
+import { requestEmbedding } from "./helpers/embeddingCache.ts";
 
 /**
  * Gets one embedding for text or a local file using Ollama.
@@ -71,36 +72,31 @@ export default async function getOllamaEmbedding(
   const identity = getEmbeddingIdentity({ ...options, provider: "ollama" });
   // The SDK forwards structured media even though its current types only list strings.
   const client: NonNullable<typeof options.ollama> = options.ollama ?? ollama;
-  const { contextWindow, beforeRequest, verbose } = options;
-  const { file, cacheFile, hit } = await prepareEmbedding(input, identity, options);
-  if (hit) return hit;
-
-  const content = file?.bytes?.toString(file.type === "text" ? "utf8" : "base64") ?? input;
-  const request = {
-    model: identity.model,
-    input:
-      file?.type === "image"
-        ? { image: content }
-        : file?.type === "audio"
-          ? { audio: content }
-          : content,
-    options: { num_ctx: contextWindow },
-  };
-  await beforeRequest?.();
-  const start = Date.now();
-  const response = await client.embed(request);
-  const promptTokenCount = response.prompt_eval_count ?? null;
-  const result = {
-    embedding: response.embeddings?.[0] ?? [],
-    model: identity.model,
-    fromCache: false,
-    durationMs:
-      response.total_duration === undefined
-        ? Date.now() - start
-        : response.total_duration / 1_000_000,
-    promptTokenCount,
-    totalTokens: promptTokenCount,
-  };
-  saveEmbedding(result, cacheFile, verbose);
-  return result;
+  const { contextWindow, beforeRequest } = options;
+  return requestEmbedding(input, identity, options, async (file) => {
+    const content = file?.bytes?.toString(file.type === "text" ? "utf8" : "base64") ?? input;
+    const request = {
+      model: identity.model,
+      input:
+        file?.type === "image"
+          ? { image: content }
+          : file?.type === "audio"
+            ? { audio: content }
+            : content,
+      options: { num_ctx: contextWindow },
+    };
+    const { result: response, durationMs } = await dispatchRequest(beforeRequest, () =>
+      client.embed(request),
+    );
+    const promptTokenCount = response.prompt_eval_count ?? null;
+    return {
+      embedding: response.embeddings?.[0] ?? [],
+      model: identity.model,
+      fromCache: false,
+      durationMs:
+        response.total_duration === undefined ? durationMs : response.total_duration / 1_000_000,
+      promptTokenCount,
+      totalTokens: promptTokenCount,
+    };
+  });
 }

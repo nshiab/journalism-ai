@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
 import { z } from "zod";
 import type { getEmbeddingIdentity } from "../getEmbeddingIdentity.ts";
-import { initCache, readCache, writeCache } from "./cache.ts";
+import { executeAIRequest, initCache } from "./cache.ts";
 import formatDuration from "./formatDuration.ts";
 import readEmbeddingFile from "./readEmbeddingFile.ts";
 
@@ -16,10 +17,19 @@ const resultSchema = z.object({
   estimatedCost: z.number().nonnegative().nullable().optional(),
 });
 
-export async function prepareEmbedding(
+type EmbeddingResult = z.infer<typeof resultSchema>;
+
+export async function requestEmbedding(
   input: string,
   identity: ReturnType<typeof getEmbeddingIdentity>,
-  options: { file?: Parameters<typeof readEmbeddingFile>[1]; cache?: boolean; verbose?: boolean },
+  options: {
+    file?: Parameters<typeof readEmbeddingFile>[1];
+    cache?: boolean;
+    verbose?: boolean;
+  },
+  send: (
+    file: Awaited<ReturnType<typeof readEmbeddingFile>> | undefined,
+  ) => Promise<EmbeddingResult>,
   vertexAccount?: string,
 ) {
   const file =
@@ -30,63 +40,66 @@ export async function prepareEmbedding(
     console.log(`\n${file ? "File" : "Text"} for ${identity.model}:`);
     console.log(input.length > 50 ? `${input.slice(0, 50)}...` : input);
   }
-  if (options.cache === false) return { file };
-
-  const key = {
-    identity,
-    text: file ? undefined : input,
-    file: file
-      ? {
-          type: file.type,
-          mimeType: file.mimeType,
-          videoMetadata: file.videoMetadata,
-          digest: file.bytes ? createHash("sha256").update(file.bytes).digest("hex") : undefined,
-          uri: file.uri,
-        }
-      : undefined,
-    vertexAccount,
-  };
-  const { cacheFile } = initCache(key, "getEmbedding-v3");
-  const cached = readCache(cacheFile);
-  let hit: z.infer<typeof resultSchema> | undefined;
-  if (cached !== null) {
-    const parsed = resultSchema.safeParse(cached);
-    if (!parsed.success || parsed.data.model !== identity.model) {
-      throw new Error("Invalid cached embedding.");
-    }
-    hit = { ...parsed.data, fromCache: true };
-  } else if (!file?.uri) {
-    // The previous cache stored just a vector. Keep those entries usable by v3 clients.
-    const legacy = readCache(initCache(key, "getEmbedding-v2").cacheFile);
-    if (legacy !== null) {
-      const parsed = vector.safeParse(legacy);
-      if (!parsed.success) throw new Error("Invalid cached embedding.");
-      hit = {
-        embedding: parsed.data,
-        model: identity.model,
-        fromCache: true,
-        durationMs: null,
-        promptTokenCount: null,
-        totalTokens: null,
-      };
+  let cacheFile: string | undefined;
+  let legacy = false;
+  if (options.cache !== false) {
+    const key = {
+      identity,
+      text: file ? undefined : input,
+      file: file
+        ? {
+            type: file.type,
+            mimeType: file.mimeType,
+            videoMetadata: file.videoMetadata,
+            digest: file.bytes ? createHash("sha256").update(file.bytes).digest("hex") : undefined,
+            uri: file.uri,
+          }
+        : undefined,
+      vertexAccount,
+    };
+    cacheFile = initCache(key, "getEmbedding-v3").cacheFile;
+    if (!file?.uri && !existsSync(cacheFile)) {
+      // The previous format contains only the vector. Never write to that namespace.
+      const previous = initCache(key, "getEmbedding-v2").cacheFile;
+      if (existsSync(previous)) {
+        legacy = true;
+        cacheFile = previous;
+      }
     }
   }
+
+  const result = await executeAIRequest<EmbeddingResult>({
+    cacheFile,
+    decode(value) {
+      const parsed = resultSchema.safeParse(
+        legacy
+          ? {
+              embedding: value,
+              model: identity.model,
+              fromCache: true,
+              durationMs: null,
+              promptTokenCount: null,
+              totalTokens: null,
+            }
+          : value,
+      );
+      if (!parsed.success || parsed.data.model !== identity.model) {
+        throw new Error("Invalid cached embedding.");
+      }
+      return parsed.data;
+    },
+    send: async () => {
+      const response = await send(file);
+      if (!resultSchema.safeParse(response).success) {
+        throw new Error("Invalid response from the API. Please check your model and input.");
+      }
+      return response;
+    },
+  });
   if (options.verbose) {
-    console.log(hit ? "Returning cached embedding." : "Cache missed. Generating embedding...");
+    if (result.fromCache) console.log("Returning cached embedding.");
+    else if (result.durationMs !== null)
+      console.log("Execution time:", formatDuration(result.durationMs));
   }
-  return { file, cacheFile, hit };
-}
-
-export function saveEmbedding(
-  result: z.infer<typeof resultSchema>,
-  cacheFile?: string,
-  verbose?: boolean,
-) {
-  if (!resultSchema.safeParse(result).success) {
-    throw new Error("Invalid response from the API. Please check your model and input.");
-  }
-  if (cacheFile) writeCache(cacheFile, result);
-  if (verbose && result.durationMs !== null) {
-    console.log("Execution time:", formatDuration(result.durationMs));
-  }
+  return result;
 }

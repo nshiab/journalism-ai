@@ -1,9 +1,16 @@
+import getOllamaEndpoint from "./helpers/getOllamaEndpoint.ts";
 import { ollamaCachedResponse } from "./helpers/cachedResponse.ts";
 import { readFileSync } from "node:fs";
 import process from "node:process";
 import ollama, { Ollama, type ChatRequest } from "ollama";
 import { fromJSONSchema, z } from "zod";
-import { initCache, readAndProcessCache, writeCache } from "./helpers/cache.ts";
+import {
+  dispatchRequest,
+  executeAIRequest,
+  generationUsage,
+  initCache,
+  processGeneration,
+} from "./helpers/cache.ts";
 import { processResponse } from "./helpers/processResponse.ts";
 
 function validateStructuredResponse(response: unknown, schemaJson: unknown): unknown {
@@ -33,9 +40,10 @@ type OllamaDetailedResponse = Awaited<ReturnType<typeof askOllama>>;
  * **File handling**: pass local files via `files: [{ path, type }]`. Only `"image"`
  * and `"text"` types are supported for now.
  *
- * **Caching**: the original model response is saved in `.journalism-cache`
- * before `processResponse` runs. The callback also runs on cache hits. If it
- * throws or rejects, the error propagates and the original response stays cached.
+ * **Caching**: `processResponse` runs on fresh and cached answers. Only the
+ * original answer is saved in `.journalism-cache` after processing succeeds.
+ * If the callback throws or rejects, the entry is discarded and the next call
+ * requests a fresh answer.
  * Set `cache: false` to disable caching.
  *
  * Temperature defaults to 0 for deterministic responses.
@@ -112,13 +120,22 @@ export default function askOllama<TResponse = unknown>(
     ollama?: unknown;
     files?: { path: string; type: "image" | "text" }[];
     schemaJson?: unknown;
-    /** Cache the original model response. Defaults to true. */
+    /** Cache the original model response after successful processing. Defaults to true. */
     cache?: boolean;
+    /** Awaited before each uncached model request. Throwing prevents dispatch. */
+    beforeRequest?: () => Promise<void> | void;
+    /** Observe original usage before processing, even on cache hits or if the callback rejects the answer. */
+    onUsage?: (usage: {
+      fromCache: boolean;
+      promptTokenCount: number;
+      outputTokenCount: number;
+      durationMs: number;
+    }) => void | Promise<void>;
     contextWindow?: number;
     thinkingLevel?: boolean | "low" | "medium" | "high";
     temperature?: number;
     ollamaParameters?: Partial<ChatRequest>;
-    /** Transform or validate the response on every call, including cache hits. Callback failures leave the original response cached. */
+    /** Transform or validate the response on every call, including cache hits. A failure discards the entry. */
     processResponse?: (response: unknown) => TResponse | Promise<TResponse>;
   },
 ): Promise<{
@@ -143,36 +160,21 @@ export default async function askOllama(
   prompt: string,
   options: AskOllamaOptions = {},
 ): Promise<OllamaDetailedResponse> {
-  const start = Date.now();
-
-  const detailedData: OllamaDetailedResponse = {
-    response: undefined,
-    prompt: prompt,
-    systemPrompt: options.systemPrompt ?? null,
-    thinkingLevel: options.thinkingLevel ?? null,
-    contextWindow: options.contextWindow ?? null,
-    temperature: options.temperature ?? 0,
-    files: [],
-    fromCache: false,
-    model: "",
-    promptTokenCount: 0,
-    outputTokenCount: 0,
-    totalTokens: 0,
-    tokensPerSecond: 0,
-    durationMs: 0,
-    thoughts: null,
+  // The cache key and the request must describe the same settings after an async hook.
+  options = {
+    ...options,
+    files: structuredClone(options.files),
+    schemaJson: structuredClone(options.schemaJson),
+    ollamaParameters: structuredClone(options.ollamaParameters),
   };
-
   const client = options.ollama instanceof Ollama ? options.ollama : ollama;
 
-  const model = options.model ?? process.env.AI_MODEL;
+  const model = options.ollamaParameters?.model ?? options.model ?? process.env.AI_MODEL;
   if (!model) {
     throw new Error(
       "Model not specified. Use the AI_MODEL environment variable or pass it as an option.",
     );
   }
-
-  detailedData.model = model;
 
   const hasSchema = options.schemaJson !== undefined;
   const groundedPrompt = hasSchema
@@ -201,13 +203,6 @@ export default async function askOllama(
     }
   }
 
-  detailedData.prompt = prompt;
-  detailedData.systemPrompt = options.systemPrompt ?? null;
-  detailedData.thinkingLevel = options.thinkingLevel ?? null;
-  detailedData.contextWindow = options.contextWindow ?? null;
-  detailedData.temperature = options.temperature ?? 0;
-  detailedData.files = options.files ?? [];
-
   const format =
     typeof options.schemaJson === "boolean"
       ? options.schemaJson
@@ -218,7 +213,7 @@ export default async function askOllama(
         ? options.schemaJson
         : undefined;
 
-  const params = {
+  const request = {
     model,
     messages: [
       ...(options.systemPrompt ? [{ role: "system", content: options.systemPrompt }] : []),
@@ -226,77 +221,57 @@ export default async function askOllama(
       ...fileMessages,
     ],
     format,
-    temperature: options.temperature ?? 0,
-    contextWindow: options.contextWindow,
+    options: { temperature: options.temperature ?? 0, num_ctx: options.contextWindow },
     think: options.thinkingLevel,
-  };
-
-  // Cache check
-  const cacheFiles = (options.cache ?? true) ? initCache(params) : null;
-  if (cacheFiles) {
-    const hit = await readAndProcessCache(
-      cacheFiles.cacheFile,
-      (value): OllamaDetailedResponse => {
-        const cached = ollamaCachedResponse.parse(value);
-        return {
-          ...cached,
-          response: validateStructuredResponse(cached.response, options.schemaJson),
-        };
-      },
-      options.processResponse,
-    );
-    if (hit !== null) {
-      return { ...hit, fromCache: true };
-    }
-  }
-
-  // API call
-  const result = await client.chat({
-    model,
-    messages: params.messages,
-    format: params.format,
-    options: {
-      temperature: params.temperature,
-      num_ctx: options.contextWindow,
-    },
-    think: params.think,
     ...options.ollamaParameters,
     stream: false,
+  } satisfies ChatRequest;
+  const cache =
+    options.cache === false
+      ? undefined
+      : initCache({
+          provider: "ollama",
+          endpoint: getOllamaEndpoint(client),
+          request,
+          schemaJson: options.schemaJson,
+        });
+
+  return executeAIRequest<OllamaDetailedResponse>({
+    cacheFile: cache?.cacheFile,
+    decode: (value) => ollamaCachedResponse.parse(value),
+    async processResult(result) {
+      await options.onUsage?.(generationUsage(result));
+      const response = result.fromCache
+        ? result.response
+        : processResponse(result.response, { parseJson: hasSchema });
+      result.response = validateStructuredResponse(response, options.schemaJson);
+      return processGeneration(result, options.processResponse);
+    },
+    send: async () => {
+      const { result, durationMs } = await dispatchRequest(options.beforeRequest, () =>
+        client.chat(request),
+      );
+
+      const promptTokenCount = result.prompt_eval_count ?? 0;
+      const outputTokenCount = result.eval_count ?? 0;
+      const totalTokens = promptTokenCount + outputTokenCount;
+      return {
+        response: result.message.content ?? "",
+        prompt,
+        systemPrompt: options.systemPrompt ?? null,
+        thinkingLevel: options.thinkingLevel ?? null,
+        contextWindow: options.contextWindow ?? null,
+        temperature: options.temperature ?? 0,
+        files: options.files ?? [],
+        fromCache: false,
+        model,
+        promptTokenCount,
+        outputTokenCount,
+        totalTokens,
+        tokensPerSecond: totalTokens / (durationMs / 1000),
+        durationMs,
+        thoughts: result.message.thinking ?? null,
+      };
+    },
   });
-
-  const thoughts = result.message.thinking ?? null;
-  const returnedResponse = result.message.content ?? "";
-
-  // Post-process
-  const response = processResponse(returnedResponse, {
-    parseJson: hasSchema,
-  });
-  const validatedResponse = validateStructuredResponse(response, options.schemaJson);
-
-  detailedData.response = validatedResponse;
-
-  // Metrics
-  const promptTokenCount = result.prompt_eval_count ?? 0;
-  const outputTokenCount = result.eval_count ?? 0;
-  const totalTokens = promptTokenCount + outputTokenCount;
-  const durationMs = Date.now() - start;
-  const durationSeconds = durationMs / 1000;
-  const tokensPerSecond = totalTokens / durationSeconds;
-
-  detailedData.promptTokenCount = promptTokenCount;
-  detailedData.outputTokenCount = outputTokenCount;
-  detailedData.totalTokens = totalTokens;
-  detailedData.tokensPerSecond = tokensPerSecond;
-  detailedData.durationMs = durationMs;
-  detailedData.thoughts = thoughts;
-
-  if (cacheFiles) {
-    writeCache(cacheFiles.cacheFile, detailedData);
-  }
-
-  const processedResponse = options.processResponse
-    ? await options.processResponse(detailedData.response)
-    : detailedData.response;
-
-  return { ...detailedData, response: processedResponse };
 }

@@ -34,6 +34,16 @@ agents, run:
 npx @nshiab/setup-data-project
 ```
 
+## Caching
+
+`askGemini`, `askOllama`, `getGeminiEmbedding` and `getOllamaEmbedding` cache
+results in `.journalism-cache` by default. Check `result.fromCache` to see
+whether a call reused a result. Set `cache: false` to bypass the cache.
+
+With `askGemini` and `askOllama`, you can change `processResponse` and rerun
+it on the original answer without calling the model again. If the callback
+throws or rejects, the library discards that answer so a retry gets a fresh one.
+
 ## Documentation
 
 - [Documentation](https://nshiab.github.io/journalism-ai/)

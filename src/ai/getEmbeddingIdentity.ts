@@ -1,32 +1,4 @@
-import type getOllamaEmbedding from "./getOllamaEmbedding.ts";
-
-function sanitizeEndpoint(endpoint: string): string {
-  const url = new URL(endpoint);
-  url.username = "";
-  url.password = "";
-  url.search = "";
-  url.hash = "";
-  const pathname = url.pathname === "/" ? "" : url.pathname.replace(/\/$/, "");
-  return `${url.origin}${pathname}`;
-}
-
-function getOllamaEndpoint(
-  client?: NonNullable<Parameters<typeof getOllamaEmbedding>[1]>["ollama"],
-): string {
-  if (!client) return "http://127.0.0.1:11434";
-
-  const config = "config" in client ? client.config : undefined;
-  const sdkEndpoint =
-    typeof config === "object" && config !== null && "host" in config ? config.host : undefined;
-  const endpoint =
-    client.embeddingEndpoint ?? (typeof sdkEndpoint === "string" ? sdkEndpoint : undefined);
-  if (!endpoint) {
-    throw new Error(
-      "Custom Ollama embedding clients must provide a non-secret embeddingEndpoint for cache identity.",
-    );
-  }
-  return sanitizeEndpoint(endpoint);
-}
+import getOllamaEndpoint from "./helpers/getOllamaEndpoint.ts";
 
 /**
  * Returns the canonical, non-secret identity for an embedding request.

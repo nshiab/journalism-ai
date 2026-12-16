@@ -7,7 +7,6 @@ import askOllama from "../../src/ai/askOllama.ts";
 import { existsSync, rmSync } from "node:fs";
 import { Ollama } from "ollama";
 import * as z from "zod";
-import { initCache, writeCache } from "../../src/ai/helpers/cache.ts";
 
 function createFakeOllama(content: string, onChat?: (parameters: unknown) => void): Ollama {
   const client = new Ollama();
@@ -109,35 +108,12 @@ test("processes cached Ollama responses without a live server", async () => {
   process.chdir(temporaryDirectory);
   const prompt = "deterministic cached response processor test";
   const model = "test-only-model";
-  const { cacheFile } = initCache({
-    model,
-    messages: [{ role: "user", content: prompt }],
-    format: undefined,
-    temperature: 0,
-    contextWindow: undefined,
-    think: undefined,
-  });
-  writeCache(cacheFile, {
-    response: "cached response",
-    fromCache: false,
-    prompt,
-    model,
-    systemPrompt: null,
-    thinkingLevel: null,
-    contextWindow: null,
-    temperature: 0,
-    files: [],
-    promptTokenCount: 0,
-    outputTokenCount: 0,
-    totalTokens: 0,
-    tokensPerSecond: 0,
-    durationMs: 0,
-    thoughts: null,
-  });
-
+  const ollama = createFakeOllama("cached response");
   try {
+    await askOllama(prompt, { model, ollama });
     const result = await askOllama<string>(prompt, {
       model,
+      ollama,
       cache: true,
       processResponse: (response) => String(response).toUpperCase(),
     });

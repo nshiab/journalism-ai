@@ -259,9 +259,10 @@ test("uses distinct cache entries for different geminiParameters overrides", asy
       assertEquals(hottest.response, "response-3");
       assertEquals(cached.fromCache, true);
       assertEquals(cached.response, warmer.response);
-      assertEquals(emptyOverride.response, "response-4");
-      assertEquals(removedConfig.response, "response-5");
-      assertEquals(requests, 5);
+      assertEquals(emptyOverride.response, defaults.response);
+      assertEquals(emptyOverride.fromCache, true);
+      assertEquals(removedConfig.response, "response-4");
+      assertEquals(requests, 4);
     } finally {
       fetch.mockRestore();
     }

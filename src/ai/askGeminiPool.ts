@@ -28,10 +28,10 @@ function withoutCredentials<TResponse>(
  *
  * Each request in the array is processed by a worker from the pool. The pool size controls how many requests run simultaneously. Results and errors are returned separately, sorted by their original index, making it easy to match outputs back to inputs.
  *
- * **Caching**: the original model response is cached before `processResponse`
- * runs. When the pool retries a callback failure, it runs the callback again
- * on the cached response. Set `options.cache: false` on a request to call the
- * provider again on every retry.
+ * With caching enabled, `processResponse` runs on both fresh and cached answers.
+ * The pool caches the original answer only after processing succeeds. If the
+ * callback throws or rejects, the pool discards that answer and requests a
+ * fresh one on retry. Set `options.cache: false` to bypass the cache.
  *
  * **Thinking** defaults to `"low"` for each request. To override it, set a
  * supported `thinkingLevel` or `thinkingBudget` in that request's `options`.
@@ -149,7 +149,7 @@ export default function askGeminiPool<TResponse = unknown>(
     id?: string;
     /** Primary text input for Gemini. */
     prompt: string;
-    /** Transform or validate inside the retry loop. Callback failures leave the original response cached. */
+    /** Transform or validate each answer, including cache hits. A failed callback discards that answer. */
     processResponse?: (response: unknown) => TResponse | Promise<TResponse>;
     /** Gemini options for this request. Caching defaults to true. */
     options?: Omit<AskGeminiOptions<TResponse>, "processResponse">;

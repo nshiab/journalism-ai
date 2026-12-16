@@ -16,40 +16,67 @@ export function initCache(hashInput: unknown, prefix = "askAI"): { cacheFile: st
 }
 
 /**
- * Checks for a cache hit. Returns the cached value or `null` on a miss.
+ * Serve validated hits without pacing. A rejected hit is discarded so that
+ * the caller can retry. Never remove a newer response written during processing.
  */
-export function readCache(cacheFile: string): unknown {
-  if (existsSync(cacheFile)) {
-    return JSON.parse(readFileSync(cacheFile, "utf-8"));
+export async function executeAIRequest<T extends { fromCache: boolean }>(options: {
+  cacheFile?: string;
+  decode: (value: unknown) => T;
+  send: () => Promise<T>;
+  processResult?: (result: T) => Promise<T>;
+}): Promise<T> {
+  const { cacheFile, decode, send, processResult } = options;
+  if (cacheFile && existsSync(cacheFile)) {
+    const saved = readFileSync(cacheFile, "utf8");
+    try {
+      const hit = { ...decode(JSON.parse(saved)), fromCache: true };
+      return processResult ? await processResult(hit) : hit;
+    } catch (error) {
+      if (existsSync(cacheFile) && readFileSync(cacheFile, "utf8") === saved) {
+        rmSync(cacheFile, { force: true });
+      }
+      throw error;
+    }
   }
-  return null;
+
+  const original = await send();
+  const result = processResult ? await processResult(original) : original;
+  if (cacheFile) writeFileSync(cacheFile, JSON.stringify(original));
+  return result;
 }
 
-/**
- * Writes a response to the cache.
- */
-export function writeCache(cacheFile: string, response: unknown): void {
-  writeFileSync(cacheFile, JSON.stringify(response));
+/** Run the pacing hook after preparing the payload. Exclude its wait from the duration. */
+export async function dispatchRequest<T>(
+  beforeRequest: (() => void | Promise<void>) | undefined,
+  send: () => Promise<T>,
+) {
+  if (beforeRequest) await beforeRequest();
+  const start = Date.now();
+  const result = await send();
+  return { result, durationMs: Date.now() - start };
 }
 
-/**
- * Reads and validates a cached object before optionally transforming its
- * `response`. A validation failure removes the invalid entry. A callback
- * failure propagates and leaves the original response available for reuse.
- */
-export async function readAndProcessCache<TCached extends { response: unknown }>(
-  cacheFile: string,
-  decode: (value: unknown) => TCached,
-  processResponse?: (response: unknown) => unknown,
-): Promise<TCached | (Omit<TCached, "response"> & { response: unknown }) | null> {
-  const value = readCache(cacheFile);
-  if (value === null) return null;
-  let cached: TCached;
-  try {
-    cached = decode(value);
-  } catch (error) {
-    rmSync(cacheFile);
-    throw error;
-  }
-  return processResponse ? { ...cached, response: await processResponse(cached.response) } : cached;
+/** Send only measurements to the usage callback, before parsing or validation can fail. */
+export function generationUsage({
+  fromCache,
+  promptTokenCount,
+  outputTokenCount,
+  durationMs,
+}: {
+  fromCache: boolean;
+  promptTokenCount: number;
+  outputTokenCount: number;
+  durationMs: number;
+}) {
+  return { fromCache, promptTokenCount, outputTokenCount, durationMs };
+}
+
+/** Preserve the original answer even when a callback mutates its input. */
+export async function processGeneration<T extends { response: unknown }>(
+  result: T,
+  callback?: (response: unknown) => unknown,
+): Promise<T> {
+  if (!callback) return result;
+  const response = await callback(structuredClone(result.response));
+  return { ...result, response };
 }

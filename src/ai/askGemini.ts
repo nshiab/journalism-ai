@@ -10,7 +10,13 @@ import {
   type SafetySetting,
   ThinkingLevel,
 } from "@google/genai";
-import { initCache, readAndProcessCache, writeCache } from "./helpers/cache.ts";
+import {
+  dispatchRequest,
+  executeAIRequest,
+  generationUsage,
+  initCache,
+  processGeneration,
+} from "./helpers/cache.ts";
 import estimateGeminiCost from "./helpers/estimateGeminiCost.ts";
 import { processResponse } from "./helpers/processResponse.ts";
 import readVertexCredentials from "./helpers/readVertexCredentials.ts";
@@ -42,9 +48,10 @@ export type AskGeminiOptions<ResponseValue = unknown> = NonNullable<
  * (Vertex AI) environment variables, or pass credentials directly via options.
  * The Gemini Developer API defaults to `v1`.
  *
- * **Caching**: the original model response is saved in `.journalism-cache`
- * before `processResponse` runs. The callback also runs on cache hits. If it
- * throws or rejects, the error propagates and the original response stays cached.
+ * **Caching**: `processResponse` runs on fresh and cached answers. Only the
+ * original answer is saved in `.journalism-cache` after processing succeeds.
+ * If the callback throws or rejects, the entry is discarded and the next call
+ * requests a fresh answer.
  * Explicit Vertex AI service accounts use separate cache entries per account and deployment.
  * Remote files are cached by URI. Replacing an object at the same URI can return
  * an older cached result. Use `cache: false` to bypass the cache.
@@ -175,7 +182,7 @@ export type AskGeminiOptions<ResponseValue = unknown> = NonNullable<
  * @param options.thinkingLevel - Use `"minimal"`, `"low"`, `"medium"`, or `"high"` as supported by the model. Defaults to `"low"` when no budget is supplied. Set a level explicitly to request thought summaries.
  * @param options.temperature - Sampling temperature sent to Gemini.
  * @param options.safetyEnabled - Override safety filter defaults; this library requires `true` with API-key authentication.
- * @param options.geminiParameters - Extra params merged into `generateContent` and included in the cache key. Requests with a custom fetch implementation or callable tools bypass the cache.
+ * @param options.geminiParameters - Extra params merged into `generateContent` and included in the cache key. Requests with a custom fetch implementation, headers, an abort signal or callable tools bypass the cache.
  *
  * @typeParam ResponseValue - The type of `result.response`. Inferred from `processResponse` when provided and defaults to `unknown`.
  * @category AI
@@ -218,9 +225,19 @@ export default function askGemini<ResponseValue = unknown>(
       };
     }[];
     schemaJson?: unknown;
-    /** Cache the original model response before calling `processResponse`. Defaults to true. */
+    /** Cache the original model response after successful processing. Defaults to true. */
     cache?: boolean;
-    /** Transform or validate the model response on every call, including cache hits. Callback failures leave the original response cached. */
+    /** Awaited before each uncached model request. Throwing prevents dispatch. */
+    beforeRequest?: () => Promise<void> | void;
+    /** Observe original usage before processing, even on cache hits or if the callback rejects the answer. */
+    onUsage?: (usage: {
+      fromCache: boolean;
+      promptTokenCount: number;
+      outputTokenCount: number;
+      durationMs: number;
+      estimatedCost: number | null;
+    }) => void | Promise<void>;
+    /** Transform or validate the model response on every call, including cache hits. A failure discards the entry. */
     processResponse?: (response: unknown) => ResponseValue | Promise<ResponseValue>;
     thinkingBudget?: number;
     thinkingLevel?: "minimal" | "low" | "medium" | "high";
@@ -266,7 +283,6 @@ export default async function askGemini(
   prompt: string,
   options: AskGeminiOptions = {},
 ): Promise<GeminiDetailedResponse> {
-  const start = Date.now();
   if (
     options.credentials !== undefined &&
     (options.apiKey !== undefined || options.vertex === false)
@@ -287,36 +303,30 @@ export default async function askGemini(
 
   const thinkingLevel =
     options.thinkingLevel ?? (options.thinkingBudget === undefined ? "low" : null);
-  const overrides = options.geminiParameters;
-  const detailedData: GeminiDetailedResponse<unknown> = {
-    response: undefined,
-    prompt: prompt,
-    systemPrompt: options.systemPrompt ?? null,
-    webSearch: options.webSearch ?? false,
-    thinkingLevel:
-      overrides && Object.hasOwn(overrides, "config")
-        ? (options.thinkingLevel ?? null)
-        : thinkingLevel,
-    safetyEnabled,
-    files: [],
-    fromCache: false,
-    model: "",
-    promptTokenCount: 0,
-    outputTokenCount: 0,
-    totalTokens: 0,
-    tokensPerSecond: 0,
-    estimatedCost: null,
-    durationMs: 0,
-    thoughts: null,
-    thoughtsTokenCount: 0,
+  // Snapshot caller-owned data before authentication and request hooks can yield.
+  options = {
+    ...options,
+    files: structuredClone(options.files),
+    schemaJson: structuredClone(options.schemaJson),
   };
-
+  const config = options.geminiParameters?.config;
+  const bypassCache =
+    options.cache === false ||
+    config?.httpOptions?.fetch !== undefined ||
+    config?.httpOptions?.headers !== undefined ||
+    config?.abortSignal !== undefined ||
+    config?.tools?.some((tool) => "callTool" in tool);
+  const overrides = bypassCache
+    ? options.geminiParameters
+    : structuredClone(options.geminiParameters);
   // Auth
   let client: GoogleGenAI;
-  let vertexCacheScope: { account: string; project: string; location: string } | undefined;
+  let account: string | undefined;
+  let project = options.project;
+  let location = options.location;
   if (options.credentials !== undefined) {
-    const project = options.project ?? process.env.AI_PROJECT;
-    const location = options.location ?? process.env.AI_LOCATION;
+    project ??= process.env.AI_PROJECT;
+    location ??= process.env.AI_LOCATION;
     if (!project || !location) {
       throw new Error("Vertex AI credentials require a project and location.");
     }
@@ -327,7 +337,7 @@ export default async function askGemini(
       location,
       googleAuthOptions: { credentials },
     });
-    vertexCacheScope = { account: credentials.client_email, project, location };
+    account = credentials.client_email;
   } else if (options.vertex || options.apiKey || options.project || options.location) {
     client = new GoogleGenAI({
       apiKey: options.apiKey,
@@ -336,11 +346,9 @@ export default async function askGemini(
       location: options.location,
     });
   } else if (process.env.AI_PROJECT && process.env.AI_LOCATION) {
-    client = new GoogleGenAI({
-      vertexai: true,
-      project: process.env.AI_PROJECT,
-      location: process.env.AI_LOCATION,
-    });
+    project = process.env.AI_PROJECT;
+    location = process.env.AI_LOCATION;
+    client = new GoogleGenAI({ vertexai: true, project, location });
   } else if (process.env.AI_KEY) {
     client = new GoogleGenAI({
       apiKey: process.env.AI_KEY,
@@ -351,14 +359,12 @@ export default async function askGemini(
     );
   }
 
-  const model = options.model ?? process.env.AI_MODEL;
+  const model = overrides?.model ?? options.model ?? process.env.AI_MODEL;
   if (!model) {
     throw new Error(
       "Model not specified. Use the AI_MODEL environment variable or pass it as an option.",
     );
   }
-
-  detailedData.model = model;
 
   // Build contents
   const contents: ContentListUnion = [];
@@ -385,13 +391,6 @@ export default async function askGemini(
       contents.push({ inlineData: { data, mimeType }, ...metadata });
     }
   }
-
-  detailedData.prompt = prompt;
-  detailedData.systemPrompt = options.systemPrompt ?? null;
-  detailedData.webSearch = options.webSearch ?? false;
-  detailedData.files = options.files ?? [];
-
-  detailedData.safetyEnabled = safetyEnabled;
 
   const safetySettings: SafetySetting[] | undefined =
     safetyEnabled === false
@@ -449,100 +448,105 @@ export default async function askGemini(
   };
 
   // Cache check
-  const hasExecutableOverrides =
-    overrides?.config?.httpOptions?.fetch !== undefined ||
-    overrides?.config?.tools?.some((tool) => "callTool" in tool);
-  const cacheFiles =
-    (options.cache ?? true) && !hasExecutableOverrides
-      ? initCache({
-          ...params,
-          // An explicit undefined still replaces a default during the shallow merge.
-          geminiParameters: overrides && Object.entries(overrides),
-          vertexCacheScope,
-        })
-      : null;
-  if (cacheFiles) {
-    const hit = await readAndProcessCache(
-      cacheFiles.cacheFile,
-      (value): GeminiDetailedResponse => geminiCachedResponse.parse(value),
-      options.processResponse,
-    );
-    if (hit !== null) {
-      return { ...hit, fromCache: true };
-    }
-  }
-
-  // API call
   const request: GenerateContentParameters = { ...params, ...overrides };
-  const scheduleRequest = options.scheduleRequest;
-  if (scheduleRequest) {
-    const httpOptions = request.config?.httpOptions;
-    const fetch = httpOptions?.fetch ?? ((input, init) => globalThis.fetch(input, init));
-    request.config = {
-      ...request.config,
-      httpOptions: {
-        ...httpOptions,
-        fetch: (input, init) => scheduleRequest(() => fetch(input, init)),
-      },
-    };
+  const vertex = client.vertexai ?? usesVertexAI;
+  // Vertex Express API keys override implicit project and location settings.
+  if (vertex && !options.apiKey) {
+    project ??= process.env.GOOGLE_CLOUD_PROJECT;
+    location ??= process.env.GOOGLE_CLOUD_LOCATION ?? "global";
   }
-  const result = await client.models.generateContent(request);
+  const cache = bypassCache
+    ? undefined
+    : initCache({
+        provider: vertex ? "vertex" : "gemini-api",
+        endpoint: vertex ? process.env.GOOGLE_VERTEX_BASE_URL : process.env.GOOGLE_GEMINI_BASE_URL,
+        project,
+        location,
+        account,
+        request,
+        parseJson: Boolean(options.schemaJson),
+      });
+  return executeAIRequest<GeminiDetailedResponse>({
+    cacheFile: cache?.cacheFile,
+    decode: (value) => geminiCachedResponse.parse(value),
+    async processResult(result) {
+      await options.onUsage?.({ ...generationUsage(result), estimatedCost: result.estimatedCost });
+      if (!result.fromCache) {
+        result.response = processResponse(result.response, {
+          parseJson: Boolean(options.schemaJson),
+        });
+      }
+      return processGeneration(result, options.processResponse);
+    },
+    send: async () => {
+      const scheduleRequest = options.scheduleRequest;
+      if (scheduleRequest) {
+        const httpOptions = request.config?.httpOptions;
+        const fetch = httpOptions?.fetch ?? ((input, init) => globalThis.fetch(input, init));
+        request.config = {
+          ...request.config,
+          httpOptions: {
+            ...httpOptions,
+            fetch: (input, init) => scheduleRequest(() => fetch(input, init)),
+          },
+        };
+      }
+      const { result, durationMs } = await dispatchRequest(options.beforeRequest, () =>
+        client.models.generateContent(request),
+      );
 
-  let thoughts: string | null = null;
-  let returnedResponse = "";
-  const finalUsageMetadata = result.usageMetadata ?? null;
+      let thoughts: string | null = null;
+      let returnedResponse = "";
+      const finalUsageMetadata = result.usageMetadata ?? null;
 
-  for (const p of result.candidates?.at(0)?.content?.parts ?? []) {
-    if (!p.text) {
-      continue;
-    } else if (p.thought) {
-      thoughts = (thoughts ?? "") + p.text;
-    } else {
-      returnedResponse += p.text;
-    }
-  }
+      for (const p of result.candidates?.at(0)?.content?.parts ?? []) {
+        if (!p.text) {
+          continue;
+        } else if (p.thought) {
+          thoughts = (thoughts ?? "") + p.text;
+        } else {
+          returnedResponse += p.text;
+        }
+      }
 
-  // Post-process
-  const response = processResponse(returnedResponse, {
-    parseJson: !!options.schemaJson,
+      // Metrics and pricing
+      const promptTokenCount = finalUsageMetadata?.promptTokenCount ?? 0;
+      const outputTokenCount = finalUsageMetadata?.candidatesTokenCount ?? 0;
+      const thoughtsTokenCount = finalUsageMetadata?.thoughtsTokenCount ?? 0;
+      const totalTokens = finalUsageMetadata?.totalTokenCount ?? 0;
+      const tokensPerSecond = totalTokens / (durationMs / 1000);
+
+      const hasAudio = options.files?.some((f) => f.type === "audio") ?? false;
+      return {
+        response: returnedResponse,
+        prompt,
+        systemPrompt: options.systemPrompt ?? null,
+        webSearch,
+        thinkingLevel:
+          overrides && Object.hasOwn(overrides, "config")
+            ? (options.thinkingLevel ?? null)
+            : thinkingLevel,
+        safetyEnabled,
+        files: options.files ?? [],
+        fromCache: false,
+        model,
+        promptTokenCount,
+        outputTokenCount,
+        totalTokens,
+        tokensPerSecond,
+        durationMs,
+        thoughts,
+        thoughtsTokenCount,
+        estimatedCost: finalUsageMetadata
+          ? estimateGeminiCost(
+              model,
+              promptTokenCount,
+              outputTokenCount,
+              thoughtsTokenCount,
+              hasAudio,
+            )
+          : null,
+      };
+    },
   });
-
-  detailedData.response = response;
-
-  // Metrics and pricing
-  const durationMs = Date.now() - start;
-  const promptTokenCount = finalUsageMetadata?.promptTokenCount ?? 0;
-  const outputTokenCount = finalUsageMetadata?.candidatesTokenCount ?? 0;
-  const thoughtsTokenCount = finalUsageMetadata?.thoughtsTokenCount ?? 0;
-  const totalTokens = finalUsageMetadata?.totalTokenCount ?? 0;
-  const tokensPerSecond = totalTokens / (durationMs / 1000);
-
-  detailedData.promptTokenCount = promptTokenCount;
-  detailedData.outputTokenCount = outputTokenCount;
-  detailedData.totalTokens = totalTokens;
-  detailedData.tokensPerSecond = tokensPerSecond;
-  detailedData.durationMs = durationMs;
-  detailedData.thoughts = thoughts;
-  detailedData.thoughtsTokenCount = thoughtsTokenCount;
-
-  if (finalUsageMetadata) {
-    const hasAudio = options.files?.some((f) => f.type === "audio") ?? false;
-    detailedData.estimatedCost = estimateGeminiCost(
-      model,
-      promptTokenCount,
-      outputTokenCount,
-      thoughtsTokenCount,
-      hasAudio,
-    );
-  }
-
-  if (cacheFiles) {
-    writeCache(cacheFiles.cacheFile, detailedData);
-  }
-
-  const processedResponse = options.processResponse
-    ? await options.processResponse(detailedData.response)
-    : detailedData.response;
-
-  return { ...detailedData, response: processedResponse };
 }
