@@ -8,7 +8,7 @@
 
 > **getEmbedding**(`text`, `options?`): `Promise`\<`number`[]\>
 
-Defined in: [getEmbedding.ts:132](https://github.com/nshiab/journalism-ai/blob/v3.0.11/src/ai/getEmbedding.ts#L132)
+Defined in: [getEmbedding.ts:136](https://github.com/nshiab/journalism-ai/blob/v3.0.11/src/ai/getEmbedding.ts#L136)
 
 Generates one embedding for text or the contents of a local file.
 

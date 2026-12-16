@@ -2,6 +2,70 @@ import process from "node:process";
 
 const EMBEDDING_IDENTITY_SCHEMA_VERSION = 2;
 
+/**
+ * Provider-specific settings for embedding requests. Omit the provider to use
+ * environment variables, or select the Gemini API, Vertex AI or Ollama.
+ * @inline
+ */
+export type EmbeddingProviderOptions =
+  | {
+      /** Omit the provider to use environment variables. */
+      provider?: never;
+      vertex?: never;
+      apiKey?: never;
+      credentials?: never;
+      project?: never;
+      location?: never;
+      ollama?: never;
+      contextWindow?: never;
+    }
+  | {
+      provider: "gemini";
+      vertex?: false;
+      /** Gemini API key. Defaults to `AI_KEY`. */
+      apiKey?: string;
+      credentials?: never;
+      project?: never;
+      location?: never;
+      ollama?: never;
+      contextWindow?: never;
+    }
+  | {
+      provider: "gemini";
+      vertex: true;
+      /** Vertex Express Mode API key. */
+      apiKey?: string;
+      /** Service-account JSON path or credentials. Use without an API key. */
+      credentials?: { email: string; privateKey: string } | string;
+      /** Defaults to `AI_PROJECT`. */
+      project?: string;
+      /** Defaults to `AI_LOCATION`. */
+      location?: string;
+      ollama?: never;
+      contextWindow?: never;
+    }
+  | {
+      provider: "ollama";
+      /** Custom Ollama client. */
+      ollama?: {
+        /** Non-secret endpoint for custom adapters. */
+        embeddingEndpoint?: string;
+        /** For media, adapters receive base64 in `input.image` or `input.audio`. */
+        embed(request: {
+          model: string;
+          input: string;
+          options?: { num_ctx?: number };
+        }): Promise<{ embeddings: number[][] }>;
+      };
+      /** Context-window size sent to Ollama. */
+      contextWindow?: number;
+      apiKey?: never;
+      credentials?: never;
+      vertex?: never;
+      project?: never;
+      location?: never;
+    };
+
 export type GetEmbeddingOptions = NonNullable<Parameters<typeof getEmbeddingIdentity>[0]>;
 export type GeminiEmbeddingOptions = Extract<
   GetEmbeddingOptions,
@@ -226,65 +290,7 @@ export function getEmbeddingIdentity(
     cache?: boolean;
     verbose?: boolean;
     beforeRequest?: () => Promise<void> | void;
-  } & (
-    | {
-        /** Omit the provider to use environment variables. */
-        provider?: never;
-        vertex?: never;
-        apiKey?: never;
-        credentials?: never;
-        project?: never;
-        location?: never;
-        ollama?: never;
-        contextWindow?: never;
-      }
-    | {
-        provider: "gemini";
-        vertex?: false;
-        /** Gemini API key. Defaults to `AI_KEY`. */
-        apiKey?: string;
-        credentials?: never;
-        project?: never;
-        location?: never;
-        ollama?: never;
-        contextWindow?: never;
-      }
-    | {
-        provider: "gemini";
-        vertex: true;
-        /** Vertex Express Mode API key. */
-        apiKey?: string;
-        /** Service-account JSON path or credentials. Use without an API key. */
-        credentials?: { email: string; privateKey: string } | string;
-        /** Defaults to `AI_PROJECT`. */
-        project?: string;
-        /** Defaults to `AI_LOCATION`. */
-        location?: string;
-        ollama?: never;
-        contextWindow?: never;
-      }
-    | {
-        provider: "ollama";
-        /** Custom Ollama client. */
-        ollama?: {
-          /** Non-secret endpoint for custom adapters. */
-          embeddingEndpoint?: string;
-          /** For media, adapters receive base64 in `input.image` or `input.audio`. */
-          embed(request: {
-            model: string;
-            input: string;
-            options?: { num_ctx?: number };
-          }): Promise<{ embeddings: number[][] }>;
-        };
-        /** Context-window size sent to Ollama. */
-        contextWindow?: number;
-        apiKey?: never;
-        credentials?: never;
-        vertex?: never;
-        project?: never;
-        location?: never;
-      }
-  ) = {},
+  } & EmbeddingProviderOptions = {},
   environment: Record<string, string | undefined> = process.env,
 ):
   | { schemaVersion: 2; model: string; provider: "gemini"; backend: "gemini-api" }

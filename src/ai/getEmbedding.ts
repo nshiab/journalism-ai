@@ -2,7 +2,11 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { GoogleGenAI } from "@google/genai";
 import ollama from "ollama";
 import crypto from "node:crypto";
-import { type OllamaEmbeddingClient, resolveEmbeddingRequest } from "./embeddingOptions.ts";
+import {
+  type EmbeddingProviderOptions,
+  type OllamaEmbeddingClient,
+  resolveEmbeddingRequest,
+} from "./embeddingOptions.ts";
 import formatDuration from "./helpers/formatDuration.ts";
 import readEmbeddingFile from "./helpers/readEmbeddingFile.ts";
 import readVertexCredentials from "./helpers/readVertexCredentials.ts";
@@ -155,65 +159,7 @@ export default async function getEmbedding(
     verbose?: boolean;
     /** Runs before each uncached request. Throwing prevents dispatch. */
     beforeRequest?: () => Promise<void> | void;
-  } & (
-    | {
-        /** Omit the provider to use environment variables. */
-        provider?: never;
-        vertex?: never;
-        apiKey?: never;
-        credentials?: never;
-        project?: never;
-        location?: never;
-        ollama?: never;
-        contextWindow?: never;
-      }
-    | {
-        provider: "gemini";
-        vertex?: false;
-        /** Gemini API key. Defaults to `AI_KEY`. */
-        apiKey?: string;
-        credentials?: never;
-        project?: never;
-        location?: never;
-        ollama?: never;
-        contextWindow?: never;
-      }
-    | {
-        provider: "gemini";
-        vertex: true;
-        /** Vertex Express Mode API key. */
-        apiKey?: string;
-        /** Service-account JSON path or credentials. Use without an API key. */
-        credentials?: { email: string; privateKey: string } | string;
-        /** Defaults to `AI_PROJECT`. */
-        project?: string;
-        /** Defaults to `AI_LOCATION`. */
-        location?: string;
-        ollama?: never;
-        contextWindow?: never;
-      }
-    | {
-        provider: "ollama";
-        /** Custom Ollama client. */
-        ollama?: {
-          /** Non-secret endpoint for custom adapters. */
-          embeddingEndpoint?: string;
-          /** For media, adapters receive base64 in `input.image` or `input.audio`. */
-          embed(request: {
-            model: string;
-            input: string;
-            options?: { num_ctx?: number };
-          }): Promise<{ embeddings: number[][] }>;
-        };
-        /** Context-window size sent to Ollama. */
-        contextWindow?: number;
-        apiKey?: never;
-        credentials?: never;
-        vertex?: never;
-        project?: never;
-        location?: never;
-      }
-  ) = {},
+  } & EmbeddingProviderOptions = {},
 ): Promise<number[]> {
   const start = Date.now();
   const resolved = resolveEmbeddingRequest(options);
