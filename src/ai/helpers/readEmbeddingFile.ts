@@ -1,7 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { extname } from "node:path";
 import { z } from "zod";
-import type { EmbeddingProvider, GetEmbeddingOptions } from "../embeddingOptions.ts";
 
 const fileOptions = z.discriminatedUnion("type", [
   z.strictObject({ type: z.enum(["text", "image", "audio", "pdf"]) }),
@@ -44,8 +43,8 @@ function googleMimeType(path: string, type: "image" | "audio" | "video" | "pdf")
 
 export default async function readEmbeddingFile(
   path: string,
-  file: NonNullable<GetEmbeddingOptions["file"]>,
-  provider: EmbeddingProvider,
+  file: z.input<typeof fileOptions>,
+  provider: "gemini" | "ollama",
 ) {
   const result = fileOptions.safeParse(file);
   if (!result.success) {
@@ -55,9 +54,16 @@ export default async function readEmbeddingFile(
   if (provider === "ollama" && (type === "pdf" || type === "video")) {
     throw new Error(`Ollama does not support ${type} files for embeddings.`);
   }
+  const remote = path.startsWith("gs://");
+  if (remote && provider === "ollama") {
+    throw new Error("Ollama embeddings require a local file.");
+  }
+  const videoMetadata = type === "video" ? result.data.videoMetadata : undefined;
+  if (remote) {
+    const mimeType = type === "text" ? "text/plain" : googleMimeType(new URL(path).pathname, type);
+    return { uri: path, type, mimeType, videoMetadata };
+  }
   const mimeType =
     provider === "gemini" && type !== "text" ? googleMimeType(path, type) : undefined;
-  const bytes = await readFile(path);
-  const videoMetadata = type === "video" ? result.data.videoMetadata : undefined;
-  return { bytes, type, mimeType, videoMetadata };
+  return { bytes: await readFile(path), type, mimeType, videoMetadata };
 }

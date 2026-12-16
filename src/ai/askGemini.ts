@@ -46,7 +46,8 @@ export type AskGeminiOptions<ResponseValue = unknown> = NonNullable<
  * before `processResponse` runs. The callback also runs on cache hits. If it
  * throws or rejects, the error propagates and the original response stays cached.
  * Explicit Vertex AI service accounts use separate cache entries per account and deployment.
- * Set `cache: false` to disable caching.
+ * Remote files are cached by URI. Replacing an object at the same URI can return
+ * an older cached result. Use `cache: false` to bypass the cache.
  *
  * **File handling**: pass files via `files: [{ path, type }]`. Attach local files,
  * `gs://` Cloud Storage URIs, or publicly accessible HTTP(S) URLs. Use

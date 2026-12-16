@@ -1,10 +1,9 @@
-import type { GetEmbeddingOptions } from "../../src/ai/embeddingOptions.ts";
 import { z } from "zod";
-import { test } from "vite-plus/test";
+import { expect, test } from "vite-plus/test";
 import { deepStrictEqual as assertEquals } from "node:assert/strict";
 import { existsSync, mkdirSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
-import getEmbedding from "../../src/ai/getEmbedding.ts";
+import { getGeminiEmbedding, getOllamaEmbedding } from "../../src/index.ts";
 import { Ollama } from "ollama";
 
 const CACHE_PATH = "./.journalism-cache";
@@ -61,32 +60,37 @@ test("cache entries are isolated by resolved provider identity", async () => {
   });
 
   try {
-    const geminiOptions: GetEmbeddingOptions = {
-      provider: "gemini",
+    const geminiOptions = {
       model,
       apiKey: "fake-gemini-key",
       cache: true,
     };
-    const vertexOptions: GetEmbeddingOptions = {
-      provider: "gemini",
+    const vertexOptions = {
       vertex: true,
       model,
       apiKey: "fake-vertex-key",
       cache: true,
     };
-    const ollamaOptions: GetEmbeddingOptions = {
-      provider: "ollama",
+    const ollamaOptions = {
       model,
       ollama: fakeOllama,
       cache: true,
     };
 
-    assertEquals(await getEmbedding(text, geminiOptions), [1]);
-    assertEquals(await getEmbedding(text, vertexOptions), [2]);
-    assertEquals(await getEmbedding(text, ollamaOptions), [3]);
-    assertEquals(await getEmbedding(text, geminiOptions), [1]);
-    assertEquals(await getEmbedding(text, vertexOptions), [2]);
-    assertEquals(await getEmbedding(text, ollamaOptions), [3]);
+    for (const fromCache of [false, true]) {
+      expect(await getGeminiEmbedding(text, geminiOptions)).toMatchObject({
+        embedding: [1],
+        fromCache,
+      });
+      expect(await getGeminiEmbedding(text, vertexOptions)).toMatchObject({
+        embedding: [2],
+        fromCache,
+      });
+      expect(await getOllamaEmbedding(text, ollamaOptions)).toMatchObject({
+        embedding: [3],
+        fromCache,
+      });
+    }
     assertEquals(
       { geminiRequests, vertexRequests, ollamaRequests },
       { geminiRequests: 1, vertexRequests: 1, ollamaRequests: 1 },
@@ -128,8 +132,7 @@ test("Ollama endpoint and context window isolate cache entries", async () => {
   });
 
   try {
-    const smallContext: GetEmbeddingOptions = {
-      provider: "ollama",
+    const smallContext = {
       model,
       ollama: firstEndpoint,
       contextWindow: 2_048,
@@ -144,12 +147,20 @@ test("Ollama endpoint and context window isolate cache entries", async () => {
       ollama: secondEndpoint,
     };
 
-    assertEquals(await getEmbedding(text, smallContext), [2_048]);
-    assertEquals(await getEmbedding(text, largeContext), [32_000]);
-    assertEquals(await getEmbedding(text, secondDeployment), [32_000]);
-    assertEquals(await getEmbedding(text, smallContext), [2_048]);
-    assertEquals(await getEmbedding(text, largeContext), [32_000]);
-    assertEquals(await getEmbedding(text, secondDeployment), [32_000]);
+    for (const fromCache of [false, true]) {
+      expect(await getOllamaEmbedding(text, smallContext)).toMatchObject({
+        embedding: [2_048],
+        fromCache,
+      });
+      expect(await getOllamaEmbedding(text, largeContext)).toMatchObject({
+        embedding: [32_000],
+        fromCache,
+      });
+      expect(await getOllamaEmbedding(text, secondDeployment)).toMatchObject({
+        embedding: [32_000],
+        fromCache,
+      });
+    }
     assertEquals(firstEndpointRequests, 2);
     assertEquals(secondEndpointRequests, 1);
   } finally {
@@ -188,15 +199,10 @@ test("cache entries from old schemas are ignored", async () => {
   });
 
   try {
-    assertEquals(
-      await getEmbedding(text, {
-        provider: "ollama",
-        model,
-        ollama: fakeOllama,
-        cache: true,
-      }),
-      [4],
-    );
+    expect(await getOllamaEmbedding(text, { model, ollama: fakeOllama })).toMatchObject({
+      embedding: [4],
+      fromCache: false,
+    });
     assertEquals(providerRequests, 1);
   } finally {
     removeAddedCacheFiles(previousCacheFiles);

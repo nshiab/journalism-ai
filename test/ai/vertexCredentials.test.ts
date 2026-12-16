@@ -1,7 +1,12 @@
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import type { GoogleGenAIOptions } from "@google/genai";
-import { askGemini, askGeminiPool, getEmbedding, getEmbeddingIdentity } from "../../src/index.ts";
+import {
+  askGemini,
+  askGeminiPool,
+  getGeminiEmbedding,
+  getEmbeddingIdentity,
+} from "../../src/index.ts";
 
 const provider = vi.hoisted(() => ({
   client: vi.fn<(options: GoogleGenAIOptions) => void>(),
@@ -119,22 +124,27 @@ test("Gemini pool calls use different service accounts without changing the defa
 test("embedding requests share a vector identity and keep service-account caches separate", async () => {
   const text = "Vertex embedding cache scope";
   const options = {
-    provider: "gemini",
     vertex: true,
     model: "gemini-embedding-001",
-  } satisfies NonNullable<Parameters<typeof getEmbedding>[1]>;
-  expect(getEmbeddingIdentity({ ...options, credentials: file })).toEqual(
-    getEmbeddingIdentity(options),
+  } satisfies NonNullable<Parameters<typeof getGeminiEmbedding>[1]>;
+  expect(getEmbeddingIdentity({ ...options, provider: "gemini", credentials: file })).toEqual(
+    getEmbeddingIdentity({ ...options, provider: "gemini" }),
   );
   vi.stubEnv("AI_KEY", undefined);
-  await expect(getEmbedding(text, options)).resolves.toEqual([0]);
+  await expect(getGeminiEmbedding(text, options)).resolves.toMatchObject({
+    embedding: [0],
+    fromCache: false,
+  });
   vi.stubEnv("AI_KEY", "ambient-api-key");
   await expect(
     Promise.all([
-      getEmbedding(text, { ...options, credentials: first }),
-      getEmbedding(text, { ...options, credentials: file }),
+      getGeminiEmbedding(text, { ...options, credentials: first }),
+      getGeminiEmbedding(text, { ...options, credentials: file }),
     ]),
-  ).resolves.toEqual([[first.email.length], [second.email.length]]);
+  ).resolves.toMatchObject([
+    { embedding: [first.email.length], fromCache: false },
+    { embedding: [second.email.length], fromCache: false },
+  ]);
 
   for (const account of [first, second]) {
     expect(provider.client).toHaveBeenCalledWith({
@@ -147,9 +157,10 @@ test("embedding requests share a vector identity and keep service-account caches
       },
     });
   }
-  await expect(getEmbedding(text, { ...options, credentials: file })).resolves.toEqual([
-    second.email.length,
-  ]);
+  await expect(getGeminiEmbedding(text, { ...options, credentials: file })).resolves.toMatchObject({
+    embedding: [second.email.length],
+    fromCache: true,
+  });
   expect(provider.embed).toHaveBeenCalledTimes(3);
   expect(process.env.GOOGLE_APPLICATION_CREDENTIALS).toBe("default-service-account.json");
 });
@@ -157,15 +168,13 @@ test("embedding requests share a vector identity and keep service-account caches
 test("the same PDF has separate cache entries for different Vertex service accounts", async () => {
   writeFileSync("report.pdf", "PDF fixture");
   const options = {
-    provider: "gemini",
-    vertex: true,
     model: "gemini-embedding-2",
     file: { type: "pdf" },
-  } satisfies NonNullable<Parameters<typeof getEmbedding>[1]>;
+  } satisfies NonNullable<Parameters<typeof getGeminiEmbedding>[1]>;
   for (const credentials of [first, second, first]) {
-    expect(await getEmbedding("report.pdf", { ...options, credentials })).toEqual([
-      credentials.email.length,
-    ]);
+    expect(await getGeminiEmbedding("report.pdf", { ...options, credentials })).toMatchObject({
+      embedding: [credentials.email.length],
+    });
   }
   expect(provider.embed).toHaveBeenCalledTimes(2);
 });
@@ -190,8 +199,27 @@ test("environment and explicit API-key authentication work without service-accou
     apiKey: "explicit-api-key",
   });
 
-  await getEmbedding("Vertex Express Mode", {
-    provider: "gemini",
+  await getGeminiEmbedding("environment Vertex", { model: "gemini-embedding-001", cache: false });
+  expect(provider.client).toHaveBeenLastCalledWith({
+    vertexai: true,
+    project: "default-project",
+    location: "us-central1",
+    apiKey: undefined,
+  });
+
+  await getGeminiEmbedding("Developer API", {
+    vertex: false,
+    model: "gemini-embedding-001",
+    cache: false,
+  });
+  expect(provider.client).toHaveBeenLastCalledWith({
+    vertexai: false,
+    project: undefined,
+    location: undefined,
+    apiKey: "ambient-api-key",
+  });
+
+  await getGeminiEmbedding("Vertex Express Mode", {
     vertex: true,
     apiKey: "express-api-key",
     model: "gemini-embedding-001",
@@ -199,8 +227,8 @@ test("environment and explicit API-key authentication work without service-accou
   });
   expect(provider.client).toHaveBeenLastCalledWith({
     vertexai: true,
-    project: "default-project",
-    location: "us-central1",
+    project: undefined,
+    location: undefined,
     apiKey: "express-api-key",
   });
 });
@@ -222,8 +250,7 @@ test("invalid service-account options fail before constructing a provider client
     "cannot be combined with apiKey or vertex: false",
   );
   await expect(
-    getEmbedding("mixed modes", {
-      provider: "gemini",
+    getGeminiEmbedding("mixed modes", {
       vertex: true,
       credentials: file,
       apiKey: "explicit-api-key",
@@ -231,7 +258,18 @@ test("invalid service-account options fail before constructing a provider client
     }),
   ).rejects.toThrow("cannot be combined with apiKey");
 
+  await expect(
+    getGeminiEmbedding("Developer API", {
+      model: "gemini-embedding-2",
+      credentials: file,
+      vertex: false,
+    }),
+  ).rejects.toThrow("vertex: false");
+
   vi.stubEnv("AI_LOCATION", undefined);
+  await expect(
+    getGeminiEmbedding("incomplete deployment", { model: "gemini-embedding-2", credentials: file }),
+  ).rejects.toThrow("Vertex AI credentials require a project and location");
   await expect(askGemini("incomplete deployment", { credentials: file })).rejects.toThrow(
     "Vertex AI credentials require a project and location",
   );

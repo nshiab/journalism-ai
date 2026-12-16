@@ -8,7 +8,7 @@
 
 > **askGemini**\<`ResponseValue`\>(`prompt`, `options?`): `Promise`\<\{ `durationMs`: `number`; `estimatedCost`: `number` \| `null`; `files`: `object`[]; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number`; `prompt`: `string`; `promptTokenCount`: `number`; `response`: `ResponseValue`; `safetyEnabled`: `boolean`; `systemPrompt`: `string` \| `null`; `thinkingLevel`: `"minimal"` \| `"low"` \| `"medium"` \| `"high"` \| `null`; `thoughts`: `string` \| `null`; `thoughtsTokenCount`: `number`; `tokensPerSecond`: `number` \| `null`; `totalTokens`: `number`; `webSearch`: `boolean`; \}\>
 
-Defined in: [askGemini.ts:182](https://github.com/nshiab/journalism-ai/blob/v3.0.11/src/ai/askGemini.ts#L182)
+Defined in: [askGemini.ts:183](https://github.com/nshiab/journalism-ai/blob/v3.0.11/src/ai/askGemini.ts#L183)
 
 Interacts with Google's Gemini models to perform a wide range of tasks,
 from answering questions to analyzing multimedia content.
@@ -21,7 +21,8 @@ The Gemini Developer API defaults to `v1`.
 before `processResponse` runs. The callback also runs on cache hits. If it
 throws or rejects, the error propagates and the original response stays cached.
 Explicit Vertex AI service accounts use separate cache entries per account and deployment.
-Set `cache: false` to disable caching.
+Remote files are cached by URI. Replacing an object at the same URI can return
+an older cached result. Use `cache: false` to bypass the cache.
 
 **File handling**: pass files via `files: [{ path, type }]`. Attach local files,
 `gs://` Cloud Storage URIs, or publicly accessible HTTP(S) URLs. Use

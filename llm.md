@@ -38,6 +38,48 @@ agents, run:
 npx @nshiab/setup-data-project
 ```
 
+## Migrating embeddings from v3 to v4
+
+Choose the provider by function name. Both functions default to
+`AI_EMBEDDINGS_MODEL`. They return an object with the vector in `result.embedding`.
+
+```ts
+// v3
+import { getEmbedding } from "@nshiab/journalism-ai";
+
+const vector = await getEmbedding("Local reporting matters.", {
+  provider: "ollama",
+  model: "nomic-embed-text",
+});
+```
+
+```ts
+// v4
+import { getGeminiEmbedding, getOllamaEmbedding } from "@nshiab/journalism-ai";
+
+const result = await getOllamaEmbedding("Local reporting matters.", {
+  model: "nomic-embed-text",
+});
+const vector = result.embedding;
+
+const report = await getGeminiEmbedding("gs://investigation/report.pdf", {
+  vertex: true,
+  model: "gemini-embedding-2",
+  file: { type: "pdf" },
+});
+console.log(report.embedding, report.totalTokens, report.estimatedCost);
+```
+
+Use `getGeminiEmbedding()` for both the Developer API and Vertex AI. If
+`AI_PROJECT` and `AI_LOCATION` are set, pass `vertex: false` to use `AI_KEY` with
+the Developer API. The embedding functions no longer use
+`AI_EMBEDDINGS_PROVIDER` or `OLLAMA` to select a provider.
+
+Cache hits preserve the original usage and estimate. Check `fromCache` before
+adding costs across calls. Older vector-only entries have `null` measurements.
+Use `getEmbeddingIdentity()` with the same provider and
+settings to check whether saved vectors are compatible with a new query.
+
 ## Documentation
 
 - [Documentation](https://nshiab.github.io/journalism-ai/)
@@ -56,7 +98,7 @@ for development commands.
 
 > **askGemini**\<`ResponseValue`\>(`prompt`, `options?`): `Promise`\<\{ `durationMs`: `number`; `estimatedCost`: `number` \| `null`; `files`: `object`[]; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number`; `prompt`: `string`; `promptTokenCount`: `number`; `response`: `ResponseValue`; `safetyEnabled`: `boolean`; `systemPrompt`: `string` \| `null`; `thinkingLevel`: `"minimal"` \| `"low"` \| `"medium"` \| `"high"` \| `null`; `thoughts`: `string` \| `null`; `thoughtsTokenCount`: `number`; `tokensPerSecond`: `number` \| `null`; `totalTokens`: `number`; `webSearch`: `boolean`; \}\>
 
-Defined in: [askGemini.ts:182](https://github.com/nshiab/journalism-ai/blob/v3.0.11/src/ai/askGemini.ts#L182)
+Defined in: [askGemini.ts:183](https://github.com/nshiab/journalism-ai/blob/v3.0.11/src/ai/askGemini.ts#L183)
 
 Interacts with Google's Gemini models to perform a wide range of tasks,
 from answering questions to analyzing multimedia content.
@@ -69,7 +111,8 @@ The Gemini Developer API defaults to `v1`.
 before `processResponse` runs. The callback also runs on cache hits. If it
 throws or rejects, the error propagates and the original response stays cached.
 Explicit Vertex AI service accounts use separate cache entries per account and deployment.
-Set `cache: false` to disable caching.
+Remote files are cached by URI. Replacing an object at the same URI can return
+an older cached result. Use `cache: false` to bypass the cache.
 
 **File handling**: pass files via `files: [{ path, type }]`. Attach local files,
 `gs://` Cloud Storage URIs, or publicly accessible HTTP(S) URLs. Use
@@ -638,154 +681,11 @@ console.log(`${result.totalTokens} tokens in ${result.durationMs}ms`);
 
 ***
 
-### getEmbedding()
-
-> **getEmbedding**(`text`, `options?`): `Promise`\<`number`[]\>
-
-Defined in: [getEmbedding.ts:136](https://github.com/nshiab/journalism-ai/blob/v3.0.11/src/ai/getEmbedding.ts#L136)
-
-Generates one embedding for text or the contents of a local file.
-
-**Files**
-
-Set `file.type` to `"text"`, `"image"`, `"audio"`, `"video"` or `"pdf"`.
-Text files are read as UTF-8. Supported formats depend on the provider and model.
-For Gemini, use the matching filename extension for images, audio and video.
-For video, `file.videoMetadata` accepts `startOffset` and `endOffset` as
-durations such as `"5s"`, and `fps` as frames per second.
-Ollama accepts text, image and audio inputs. Files are sent without conversion.
-
-**Authentication**:
-With no explicit provider, credentials, model information, and provider selection come from environment variables (`AI_KEY`, `AI_PROJECT`, `AI_LOCATION`, `AI_EMBEDDINGS_MODEL`, `AI_EMBEDDINGS_PROVIDER`). Providerless options intentionally contain only fields shared by every provider.
-The Gemini Developer API defaults to `v1`.
-
-**Local Models**:
-To use a local model with Ollama, pass `provider: "ollama"`, or set `AI_EMBEDDINGS_PROVIDER=ollama` (the legacy `OLLAMA` environment variable is also supported), and ensure Ollama is running. A custom `Ollama` client can be passed in the provider-specific `ollama` option.
-
-**Caching**:
-Responses are cached by default in a local `.journalism-cache` directory. The cache key includes a hash of the file contents, the media type and any video settings. Explicit Vertex AI service accounts use separate cache entries per account and deployment. Set `cache` to `false` to disable caching. Remember to add `.journalism-cache` to your `.gitignore` file.
-
-**Options:**
-- `provider`: Explicitly selects Gemini/Vertex or Ollama. When omitted, `AI_EMBEDDINGS_PROVIDER` is used, then the legacy `OLLAMA` fallback, then Gemini.
-- `model`: The embedding model to use. Defaults to the `AI_EMBEDDINGS_MODEL` environment variable.
-- `file`: Provide the type to read the input as a local file.
-- `apiKey`: Your Gemini API or Vertex Express Mode API key. Defaults to the `AI_KEY` environment variable.
-- `credentials`: For Vertex AI with `provider: "gemini"` and `vertex: true`, pass a service-account JSON file path or an object with `email` and `privateKey`. Requires a project and location and cannot be combined with `apiKey`.
-- `vertex`: If `true`, explicitly selects the Vertex AI backend for the Google provider.
-- `project`: Your Google Cloud project ID for Vertex AI. Defaults to the `AI_PROJECT` environment variable.
-- `location`: The Google Cloud location for your Vertex AI project. Defaults to the `AI_LOCATION` environment variable.
-- `cache`: If `true`, enables caching of the embedding response. Defaults to `true`.
-- `ollama`: A custom Ollama client. Boolean selection remains supported at runtime for compatibility but is deprecated; use `provider: "ollama"` instead.
-- `verbose`: If `true`, logs additional information such as execution time and the truncated input text. Defaults to `false`.
-- `contextWindow`: An option to specify the context window size for Ollama models. By default, Ollama sets this depending on the model, which can be lower than the actual maximum context window size of the model.
-- `beforeRequest`: Awaited immediately before each uncached provider dispatch, including when caching is disabled. Cache hits skip it. Throwing prevents dispatch and successful caching. Caller retries invoke it again; it is excluded from cache identity.
-
-#### Parameters
-
-##### text
-
-`string`
-
-Literal text, or a local path when `options.file` is supplied.
-
-##### options?
-
-`object` & (\{ `apiKey?`: `undefined`; `contextWindow?`: `undefined`; `credentials?`: `undefined`; `location?`: `undefined`; `ollama?`: `undefined`; `project?`: `undefined`; `provider?`: `undefined`; `vertex?`: `undefined`; \} \| \{ `apiKey?`: `string`; `contextWindow?`: `undefined`; `credentials?`: `undefined`; `location?`: `undefined`; `ollama?`: `undefined`; `project?`: `undefined`; `provider`: `"gemini"`; `vertex?`: `false`; \} \| \{ `apiKey?`: `string`; `contextWindow?`: `undefined`; `credentials?`: `string` \| \{ `email`: `string`; `privateKey`: `string`; \}; `location?`: `string`; `ollama?`: `undefined`; `project?`: `string`; `provider`: `"gemini"`; `vertex`: `true`; \} \| \{ `apiKey?`: `undefined`; `contextWindow?`: `number`; `credentials?`: `undefined`; `location?`: `undefined`; `ollama?`: \{ `embeddingEndpoint?`: `string`; `embed`(`request`): `Promise`\<\{ `embeddings`: `number`[][]; \}\>; \}; `project?`: `undefined`; `provider`: `"ollama"`; `vertex?`: `undefined`; \}) = `{}`
-
-Configuration options for the embedding generation.
-
-#### Returns
-
-`Promise`\<`number`[]\>
-
-A promise that resolves to an array of numbers representing the generated embedding.
-
-#### Examples
-
-```ts
-// Environment-selected usage. Configure AI_EMBEDDINGS_PROVIDER,
-// AI_EMBEDDINGS_MODEL, and the matching credentials first.
-const embedding = await getEmbedding("The quick brown fox jumps over the lazy dog.");
-console.log(embedding); // [0.012, -0.034, ..., 0.056] (example output)
-```
-
-```ts
-// Embeddings are cached by default.
-const cachedEmbedding = await getEmbedding("Artificial intelligence is transforming industries.");
-console.log(cachedEmbedding);
-```
-
-```ts
-// Generate an embedding using a specific model and API key.
-const customEmbedding = await getEmbedding("Machine learning is a subset of AI.", {
-  provider: "gemini",
-  model: "another-embedding-model",
-  apiKey: "your_custom_api_key"
-});
-console.log(customEmbedding);
-```
-
-```ts
-// Explicit Vertex AI usage with a service-account file.
-const vertexEmbedding = await getEmbedding("Local reporting matters.", {
-  provider: "gemini",
-  vertex: true,
-  model: "text-embedding-004",
-  project: "your-project",
-  location: "northamerica-northeast1",
-  credentials: "./vertex-service-account.json",
-});
-```
-
-```ts
-// Explicit Ollama usage.
-const ollamaEmbedding = await getEmbedding("Local reporting matters.", {
-  provider: "ollama",
-  model: "nomic-embed-text",
-  contextWindow: 8192,
-});
-```
-
-```ts
-const photo = await getEmbedding("./photo.png", {
-  provider: "ollama",
-  model: "embeddinggemma-2:740m",
-  file: { type: "image" },
-});
-```
-
-```ts
-const clip = await getEmbedding("./interview.mp4", {
-  provider: "gemini",
-  model: "gemini-embedding-2",
-  file: { type: "video", videoMetadata: { startOffset: "5s", endOffset: "10s" } },
-});
-```
-
-```ts
-// Generate an embedding with verbose logging.
-const verboseEmbedding = await getEmbedding("The quick brown fox jumps over the lazy dog.", { verbose: true });
-console.log(verboseEmbedding);
-```
-
-```ts
-// Apply pacing only when the response is not cached.
-const embedding = await getEmbedding("Local reporting matters.", {
-  provider: "ollama",
-  model: "nomic-embed-text",
-  beforeRequest: async () => {
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  },
-});
-```
-
-***
-
 ### getEmbeddingIdentity()
 
 > **getEmbeddingIdentity**(`options?`, `environment?`): \{ `backend`: `"gemini-api"`; `model`: `string`; `provider`: `"gemini"`; `schemaVersion`: `2`; \} \| \{ `backend`: `"vertex"`; `location?`: `string`; `model`: `string`; `project?`: `string`; `provider`: `"gemini"`; `schemaVersion`: `2`; \} \| \{ `backend`: `"ollama"`; `contextWindow?`: `number`; `endpoint`: `string`; `model`: `string`; `provider`: `"ollama"`; `schemaVersion`: `2`; \}
 
-Defined in: [embeddingOptions.ts:271](https://github.com/nshiab/journalism-ai/blob/v3.0.11/src/ai/embeddingOptions.ts#L271)
+Defined in: getEmbeddingIdentity.ts:51
 
 Returns the canonical, non-secret identity for an embedding request.
 Downstream persisted data can compare this value to decide whether vectors
@@ -795,9 +695,73 @@ are compatible with the current request.
 
 ##### options?
 
-`object` & (\{ `apiKey?`: `undefined`; `contextWindow?`: `undefined`; `credentials?`: `undefined`; `location?`: `undefined`; `ollama?`: `undefined`; `project?`: `undefined`; `provider?`: `undefined`; `vertex?`: `undefined`; \} \| \{ `apiKey?`: `string`; `contextWindow?`: `undefined`; `credentials?`: `undefined`; `location?`: `undefined`; `ollama?`: `undefined`; `project?`: `undefined`; `provider`: `"gemini"`; `vertex?`: `false`; \} \| \{ `apiKey?`: `string`; `contextWindow?`: `undefined`; `credentials?`: `string` \| \{ `email`: `string`; `privateKey`: `string`; \}; `location?`: `string`; `ollama?`: `undefined`; `project?`: `string`; `provider`: `"gemini"`; `vertex`: `true`; \} \| \{ `apiKey?`: `undefined`; `contextWindow?`: `number`; `credentials?`: `undefined`; `location?`: `undefined`; `ollama?`: \{ `embeddingEndpoint?`: `string`; `embed`(`request`): `Promise`\<\{ `embeddings`: `number`[][]; \}\>; \}; `project?`: `undefined`; `provider`: `"ollama"`; `vertex?`: `undefined`; \}) = `{}`
+Use the same settings as [getGeminiEmbedding](#getgeminiembedding) or [getOllamaEmbedding](#getollamaembedding), plus the provider.
 
-The same options as [getEmbedding](#getembedding).
+###### apiKey?
+
+`string`
+
+###### beforeRequest?
+
+() => `void` \| `Promise`\<`void`\>
+
+###### cache?
+
+`boolean`
+
+###### contextWindow?
+
+`number`
+
+###### credentials?
+
+`string` \| \{ `email`: `string`; `privateKey`: `string`; \}
+
+###### file?
+
+\{ `type`: `"image"` \| `"audio"` \| `"pdf"` \| `"text"`; `videoMetadata?`: `undefined`; \} \| \{ `type`: `"video"`; `videoMetadata?`: \{ `endOffset?`: `string`; `fps?`: `number`; `startOffset?`: `string`; \}; \}
+
+File settings are accepted without reading the file.
+
+###### location?
+
+`string`
+
+###### model?
+
+`string`
+
+Defaults to `AI_EMBEDDINGS_MODEL`.
+
+###### ollama?
+
+\{ `embeddingEndpoint?`: `string`; `embed`(`request`): `Promise`\<\{ `embeddings`: `number`[][]; `prompt_eval_count?`: `number`; `total_duration?`: `number`; \}\>; \}
+
+###### ollama.embeddingEndpoint?
+
+`string`
+
+###### ollama.embed
+
+(`request`) => `Promise`\<\{ `embeddings`: `number`[][]; `prompt_eval_count?`: `number`; `total_duration?`: `number`; \}\>
+
+###### project?
+
+`string`
+
+###### provider?
+
+`"gemini"` \| `"ollama"`
+
+Defaults to AI_EMBEDDINGS_PROVIDER, then OLLAMA, then Gemini.
+
+###### verbose?
+
+`boolean`
+
+###### vertex?
+
+`boolean`
 
 ##### environment?
 
@@ -819,4 +783,258 @@ const identity = getEmbeddingIdentity({
   model: "nomic-embed-text",
   contextWindow: 8192,
 });
+```
+
+***
+
+### getGeminiEmbedding()
+
+> **getGeminiEmbedding**(`input`, `options?`): `Promise`\<\{ `durationMs`: `number` \| `null`; `embedding`: `number`[]; `estimatedCost`: `number` \| `null`; `fromCache`: `boolean`; `model`: `string`; `promptTokenCount`: `number` \| `null`; `totalTokens`: `number` \| `null`; \}\>
+
+Defined in: getGeminiEmbedding.ts:66
+
+Gets one embedding for text or a file with the Gemini Developer API or
+Google Cloud Agent Platform (Vertex AI).
+
+Set `AI_KEY` for the Developer API or `AI_PROJECT` and
+`AI_LOCATION` for Vertex AI. A configured project and location select Vertex AI
+by default. Pass `vertex: false` to select the Developer API, or `vertex: true`
+with an explicit API key for Vertex Express Mode.
+
+Set `file.type` explicitly. Local text is read as UTF-8. Use a
+matching extension for images, audio and videos. Supported formats depend on
+the model. Vertex AI reads accessible `gs://` objects directly. The Developer
+API first [registers the object](https://aistudio.google.com/docs/file-input-methods#registration)
+with the Files API using Application Default Credentials. Use an API key
+from the same project and grant its Gemini API service agent Storage Object
+Viewer access to the bucket.
+
+Results are saved in `.journalism-cache` by default. Local files
+are keyed by content, type and video settings. Remote files are cached by URI.
+Replacing an object at the same URI can return an older cached result.
+Use `cache: false` to bypass the cache.
+
+Cost estimates use standard online USD rates by model and input
+modality. Missing measurements and unsupported estimates are `null`.
+A cache hit preserves the original timing, token counts and estimate.
+
+#### Parameters
+
+##### input
+
+`string`
+
+Text, or a local path or Cloud Storage URI when `file` is set.
+
+##### options?
+
+Model, authentication, file and request settings.
+
+###### apiKey?
+
+`string`
+
+Developer API or Vertex Express Mode key. Defaults to `AI_KEY` for API key authentication.
+
+###### beforeRequest?
+
+() => `void` \| `Promise`\<`void`\>
+
+Awaited before each uncached request, including file registration. Throwing prevents dispatch.
+
+###### cache?
+
+`boolean`
+
+Cache results locally. Defaults to true.
+
+###### credentials?
+
+`string` \| \{ `email`: `string`; `privateKey`: `string`; \}
+
+Vertex AI service-account JSON path or credentials. Cannot be combined with apiKey or vertex: false.
+
+###### file?
+
+\{ `type`: `"image"` \| `"audio"` \| `"pdf"` \| `"text"`; `videoMetadata?`: `undefined`; \} \| \{ `type`: `"video"`; `videoMetadata?`: \{ `endOffset?`: `string`; `fps?`: `number`; `startOffset?`: `string`; \}; \}
+
+Read a file of this type.
+
+###### location?
+
+`string`
+
+Vertex AI location. Defaults to `AI_LOCATION`.
+
+###### model?
+
+`string`
+
+Defaults to `AI_EMBEDDINGS_MODEL`.
+
+###### project?
+
+`string`
+
+Vertex AI project. Defaults to `AI_PROJECT`.
+
+###### verbose?
+
+`boolean`
+
+Log input and timing information.
+
+###### vertex?
+
+`boolean`
+
+Use Vertex AI. An explicit service account implies true.
+
+#### Returns
+
+`Promise`\<\{ `durationMs`: `number` \| `null`; `embedding`: `number`[]; `estimatedCost`: `number` \| `null`; `fromCache`: `boolean`; `model`: `string`; `promptTokenCount`: `number` \| `null`; `totalTokens`: `number` \| `null`; \}\>
+
+The vector, model, cache status, timing, token counts and estimated USD cost.
+
+#### Examples
+
+```ts
+const result = await getGeminiEmbedding("Local reporting matters.", {
+  model: "gemini-embedding-2",
+});
+console.log(result.embedding, result.estimatedCost);
+```
+
+```ts
+const report = await getGeminiEmbedding("gs://investigation/report.pdf", {
+  vertex: true,
+  model: "gemini-embedding-2",
+  file: { type: "pdf" },
+});
+console.log(report.embedding, report.fromCache);
+```
+
+```ts
+const clip = await getGeminiEmbedding("./interview.mp4", {
+  model: "gemini-embedding-2",
+  file: {
+    type: "video",
+    videoMetadata: { startOffset: "5s", endOffset: "10s", fps: 1 },
+  },
+});
+console.log(clip.embedding);
+```
+
+***
+
+### getOllamaEmbedding()
+
+> **getOllamaEmbedding**(`input`, `options?`): `Promise`\<\{ `durationMs`: `number` \| `null`; `embedding`: `number`[]; `fromCache`: `boolean`; `model`: `string`; `promptTokenCount`: `number` \| `null`; `totalTokens`: `number` \| `null`; \}\>
+
+Defined in: getOllamaEmbedding.ts:37
+
+Gets one embedding for text or a local file using Ollama.
+
+Set `file.type` to read UTF-8 text, an image or audio. Media is passed to
+the model without conversion. Supported formats depend on your model and
+Ollama version. PDFs and videos are rejected before sending a request.
+
+Results are cached by default in `.journalism-cache`. Local files are keyed
+by content and type. A hit preserves the original timing and token counts.
+Missing measurements are `null`.
+
+#### Parameters
+
+##### input
+
+`string`
+
+Text or a local file path when `file` is set.
+
+##### options?
+
+Model, Ollama client, file and request settings.
+
+###### beforeRequest?
+
+() => `void` \| `Promise`\<`void`\>
+
+Awaited before each uncached request. Throwing prevents dispatch.
+
+###### cache?
+
+`boolean`
+
+Cache results locally. Defaults to true.
+
+###### contextWindow?
+
+`number`
+
+Number of tokens in the context window. Defaults to Ollama's setting.
+
+###### file?
+
+\{ `type`: `"image"` \| `"audio"` \| `"text"`; `videoMetadata?`: `undefined`; \}
+
+Read a local file of this type.
+
+###### file.type
+
+`"image"` \| `"audio"` \| `"text"`
+
+###### file.videoMetadata?
+
+`undefined`
+
+###### model?
+
+`string`
+
+Defaults to `AI_EMBEDDINGS_MODEL`.
+
+###### ollama?
+
+\{ `embeddingEndpoint?`: `string`; `embed`(`request`): `Promise`\<\{ `embeddings`: `number`[][]; `prompt_eval_count?`: `number`; `total_duration?`: `number`; \}\>; \}
+
+Custom Ollama client. Defaults to the local Ollama server.
+
+###### ollama.embeddingEndpoint?
+
+`string`
+
+Non-secret endpoint required for custom adapters outside the Ollama SDK.
+
+###### ollama.embed
+
+(`request`) => `Promise`\<\{ `embeddings`: `number`[][]; `prompt_eval_count?`: `number`; `total_duration?`: `number`; \}\>
+
+###### verbose?
+
+`boolean`
+
+Log input and timing information.
+
+#### Returns
+
+`Promise`\<\{ `durationMs`: `number` \| `null`; `embedding`: `number`[]; `fromCache`: `boolean`; `model`: `string`; `promptTokenCount`: `number` \| `null`; `totalTokens`: `number` \| `null`; \}\>
+
+The vector, model, cache status, token counts and duration in milliseconds.
+
+#### Examples
+
+```ts
+const result = await getOllamaEmbedding("Local reporting matters.", {
+  model: "nomic-embed-text",
+  contextWindow: 8192,
+});
+console.log(result.embedding, result.totalTokens);
+```
+
+```ts
+const photo = await getOllamaEmbedding("./photo.png", {
+  model: "embeddinggemma-2:740m",
+  file: { type: "image" },
+});
+console.log(photo.embedding);
 ```

@@ -2,7 +2,13 @@ import { afterEach, expect, expectTypeOf, test, vi } from "vite-plus/test";
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { Ollama } from "ollama";
 import { z } from "zod";
-import { askGemini, askGeminiPool, askOllama, getEmbedding } from "../../src/index.ts";
+import {
+  askGemini,
+  askGeminiPool,
+  askOllama,
+  getGeminiEmbedding,
+  getOllamaEmbedding,
+} from "../../src/index.ts";
 
 const geminiOptions = { apiKey: "test-key", model: "gemini-3.5-flash", cache: false };
 const geminiPayload = {
@@ -72,8 +78,7 @@ test("Gemini generation and embeddings default to API v1", async () => {
   });
 
   await askGemini("generate", geminiOptions);
-  await getEmbedding("embed", {
-    provider: "gemini",
+  await getGeminiEmbedding("embed", {
     apiKey: "test-key",
     model: "gemini-embedding-001",
     cache: false,
@@ -375,8 +380,7 @@ for (const embeddings of [[], [[]], [[1, "bad"]]]) {
       fetch: () => Promise.resolve(Response.json({ embeddings })),
     });
     await expect(
-      getEmbedding("text", {
-        provider: "ollama",
+      getOllamaEmbedding("text", {
         model: "test-model",
         cache: false,
         ollama: client,
@@ -406,7 +410,6 @@ test("malformed cached Gemini metadata is rejected and removed before caller ret
 test("cached embeddings validate every vector element before returning", async () => {
   const requests: unknown[] = [];
   const options = {
-    provider: "ollama",
     model: "invalid-cache",
     ollama: {
       embeddingEndpoint: "http://offline.example:11434",
@@ -415,12 +418,18 @@ test("cached embeddings validate every vector element before returning", async (
         return Promise.resolve({ embeddings: [[1, 2]] });
       },
     },
-  } satisfies NonNullable<Parameters<typeof getEmbedding>[1]>;
-  await getEmbedding("invalid cached vector", options);
-  const file = readdirSync(".journalism-cache").find((name) => name.startsWith("getEmbedding-v2-"));
+  } satisfies NonNullable<Parameters<typeof getOllamaEmbedding>[1]>;
+  await getOllamaEmbedding("invalid cached vector", options);
+  const file = readdirSync(".journalism-cache").find((name) => name.startsWith("getEmbedding-v3-"));
   if (!file) throw new Error("Embedding cache file missing");
-  writeFileSync(`.journalism-cache/${file}`, JSON.stringify([1, "invalid"]));
-  await expect(getEmbedding("invalid cached vector", options)).rejects.toThrow(
+  const saved = z
+    .record(z.string(), z.unknown())
+    .parse(JSON.parse(readFileSync(`.journalism-cache/${file}`, "utf8")));
+  writeFileSync(
+    `.journalism-cache/${file}`,
+    JSON.stringify({ ...saved, embedding: [1, "invalid"] }),
+  );
+  await expect(getOllamaEmbedding("invalid cached vector", options)).rejects.toThrow(
     "Invalid cached embedding",
   );
   expect(requests).toHaveLength(1);

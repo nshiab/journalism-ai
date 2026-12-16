@@ -7,12 +7,12 @@ const CACHE_PATH = "./.journalism-cache";
  * Initialises the cache directory and returns a deterministic file path
  * derived from a SHA-256 hash of the request parameters.
  */
-export function initCache(hashInput: unknown): { cacheFile: string } {
+export function initCache(hashInput: unknown, prefix = "askAI"): { cacheFile: string } {
   if (!existsSync(CACHE_PATH)) {
     mkdirSync(CACHE_PATH);
   }
   const hash = crypto.createHash("sha256").update(JSON.stringify(hashInput)).digest("hex");
-  return { cacheFile: `${CACHE_PATH}/askAI-${hash}.json` };
+  return { cacheFile: `${CACHE_PATH}/${prefix}-${hash}.json` };
 }
 
 /**
