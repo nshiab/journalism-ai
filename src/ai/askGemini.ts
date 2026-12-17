@@ -250,7 +250,6 @@ export default function askGemini<ResponseValue = unknown>(
 ): Promise<{
   response: ResponseValue;
   fromCache: boolean;
-  /** Milliseconds spent reading and validating this cache hit, or null for a fresh request. */
   cacheDurationMs: number | null;
   prompt: string;
   systemPrompt: string | null;

@@ -1,3 +1,4 @@
+import getGeminiBackend from "./helpers/getGeminiBackend.ts";
 import getOllamaEndpoint from "./helpers/getOllamaEndpoint.ts";
 
 /**
@@ -101,29 +102,5 @@ export function getEmbeddingIdentity(
       ...(options.contextWindow === undefined ? {} : { contextWindow: options.contextWindow }),
     };
   }
-  if (
-    options.credentials !== undefined &&
-    (options.apiKey !== undefined || options.vertex === false)
-  ) {
-    throw new Error("Vertex AI credentials cannot be combined with apiKey or vertex: false.");
-  }
-  const project = options.project ?? environment.AI_PROJECT;
-  const location = options.location ?? environment.AI_LOCATION;
-  const vertex =
-    options.vertex ??
-    (options.credentials !== undefined || (!options.apiKey && Boolean(project && location)));
-  if (!vertex) return { schemaVersion: 2, provider, backend: "gemini-api", model };
-
-  // An explicit Express Mode key takes precedence over an ambient deployment.
-  if (options.apiKey && !options.project && !options.location) {
-    return { schemaVersion: 2, provider, backend: "vertex", model };
-  }
-  return {
-    schemaVersion: 2,
-    provider,
-    backend: "vertex",
-    model,
-    ...(project === undefined ? {} : { project }),
-    ...(location === undefined ? {} : { location }),
-  };
+  return { schemaVersion: 2, provider, ...getGeminiBackend(model, options, environment) };
 }

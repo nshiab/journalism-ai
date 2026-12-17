@@ -667,7 +667,7 @@ console.log(`${result.totalTokens} tokens in ${result.durationMs}ms`);
 
 > **getEmbeddingIdentity**(`options?`, `environment?`): \{ `backend`: `"gemini-api"`; `model`: `string`; `provider`: `"gemini"`; `schemaVersion`: `2`; \} \| \{ `backend`: `"vertex"`; `location?`: `string`; `model`: `string`; `project?`: `string`; `provider`: `"gemini"`; `schemaVersion`: `2`; \} \| \{ `backend`: `"ollama"`; `contextWindow?`: `number`; `endpoint`: `string`; `model`: `string`; `provider`: `"ollama"`; `schemaVersion`: `2`; \}
 
-Defined in: [getEmbeddingIdentity.ts:23](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/getEmbeddingIdentity.ts#L23)
+Defined in: [getEmbeddingIdentity.ts:24](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/getEmbeddingIdentity.ts#L24)
 
 Returns the canonical, non-secret identity for an embedding request.
 Downstream persisted data can compare this value to decide whether vectors
@@ -1022,4 +1022,216 @@ const photo = await getOllamaEmbedding("./photo.png", {
   file: { type: "image" },
 });
 console.log(photo.embedding);
+```
+
+***
+
+### transcribeGemini()
+
+> **transcribeGemini**(`recording`, `options?`): `Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `durationMs`: `number`; `estimatedCost`: `number` \| `null`; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number` \| `null`; `promptTokenCount`: `number` \| `null`; `text`: `string`; `totalTokens`: `number` \| `null`; `words`: `object`[]; \}\>
+
+Defined in: [transcribeGemini.ts:119](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/transcribeGemini.ts#L119)
+
+Transcribes a WAV, MP3, M4A, FLAC, AAC or OGG recording with Gemini.
+Local files are sent inline.
+Set `AI_TRANSCRIPTION_MODEL` or pass `model` to select a model that supports
+verbatim transcription with word timestamps.
+
+Set `AI_KEY` for the Gemini Developer API or `AI_PROJECT` and `AI_LOCATION`
+for Vertex AI. Set `vertex: false` to use the Developer API when a project
+and location are configured.
+
+Empty transcripts, incomplete responses and missing word timings throw.
+Each word has `text`, `start` and `end` in seconds from the start of
+the recording. Check quotes, names and figures against the audio. Even a
+complete response can omit speech.
+
+Set `diarization: true` to request speaker labels such as `"spk:0"`.
+Each word includes the segment's label as `speaker` if Gemini supplies it.
+Labels distinguish voices within one recording. Diarization works best
+for audio under 15 minutes. On longer recordings, Gemini may omit speech
+or return inaccurate timestamps without reporting an error.
+
+Transcripts are cached in `.journalism-cache` by local file content or
+Cloud Storage URI. Replacing a remote object at the same URI can return an
+older transcript. Use `cache: false` to bypass reads and writes. A hit
+preserves the original duration and token counts. Missing counts are null.
+
+`durationMs` measures the original model request. On a cache hit,
+`cacheDurationMs` measures reading and validating the saved transcript.
+Fresh requests return `null` for `cacheDurationMs`.
+
+#### Parameters
+
+##### recording
+
+`string`
+
+Local audio file path or Cloud Storage URI (Vertex AI only).
+
+##### options?
+
+###### apiKey?
+
+`string`
+
+Gemini API key. Defaults to `AI_KEY` for key authentication.
+
+###### beforeRequest?
+
+() => `void` \| `Promise`\<`void`\>
+
+Runs before each uncached request. The function waits for this callback and cancels the request if it throws.
+
+###### cache?
+
+`boolean`
+
+Cache transcripts locally. Defaults to `true`.
+
+###### credentials?
+
+`string` \| \{ `email`: `string`; `privateKey`: `string`; \}
+
+Path to a service account JSON file or an object with `email` and `privateKey`. Cannot be combined with `apiKey` or `vertex: false`.
+
+###### diarization?
+
+`boolean`
+
+Request speaker labels for the timed words. Defaults to `false`.
+
+###### location?
+
+`string`
+
+Vertex AI location. Defaults to `AI_LOCATION`.
+
+###### model?
+
+`string`
+
+Transcription model. Defaults to `AI_TRANSCRIPTION_MODEL`.
+
+###### project?
+
+`string`
+
+Vertex AI project. Defaults to `AI_PROJECT`.
+
+###### vertex?
+
+`boolean`
+
+Use Vertex AI. Providing service account credentials enables Vertex AI.
+
+#### Returns
+
+`Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `durationMs`: `number`; `estimatedCost`: `number` \| `null`; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number` \| `null`; `promptTokenCount`: `number` \| `null`; `text`: `string`; `totalTokens`: `number` \| `null`; `words`: `object`[]; \}\>
+
+Transcript, timed words with optional speaker labels, model, cache status,
+request duration in milliseconds, token counts and estimated USD cost when available.
+
+#### Examples
+
+```ts
+const result = await transcribeGemini("./interview.mp3");
+console.log(result.text, result.words);
+```
+
+```ts
+const result = await transcribeGemini("gs://investigation/interview.wav", {
+  vertex: true,
+  diarization: true,
+});
+console.log(result.words);
+```
+
+***
+
+### transcribeOllama()
+
+> **transcribeOllama**(`recording`, `options?`): `Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `durationMs`: `number`; `durationSeconds`: `number`; `fromCache`: `boolean`; `model`: `string`; `segments`: `object`[]; `text`: `string`; \}\>
+
+Defined in: [transcribeOllama.ts:65](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/transcribeOllama.ts#L65)
+
+Transcribes a local WAV recording with Ollama's `/v1/audio/transcriptions`
+endpoint. Choose an audio-capable model.
+
+Pass `ollama: { host, headers }` for a custom server. The Ollama SDK lacks
+this endpoint, so the function sends the request directly.
+
+Empty transcripts and reported incomplete results throw.
+Each segment has `text`, `start` and `end` in seconds from the start of
+the recording. A segment may contain several speakers. Check quotes,
+names and figures against the original audio. A model can omit speech even
+when the request succeeds.
+
+The transcript is cached in `.journalism-cache` by default. A hit preserves
+the original request time. Use `cache: false` to bypass reads and writes.
+
+`durationMs` measures the original model request. On a cache hit,
+`cacheDurationMs` measures reading and validating the saved transcript.
+Fresh requests return `null` for `cacheDurationMs`.
+
+#### Parameters
+
+##### recording
+
+`string`
+
+Local WAV file path.
+
+##### options?
+
+###### beforeRequest?
+
+() => `void` \| `Promise`\<`void`\>
+
+Runs before each uncached request. The function waits for this callback and cancels the request if it throws.
+
+###### cache?
+
+`boolean`
+
+Cache transcripts locally. Defaults to `true`.
+
+###### model?
+
+`string`
+
+Transcription model. Defaults to `AI_TRANSCRIPTION_MODEL`.
+
+###### ollama?
+
+\{ `headers?`: `HeadersInit`; `host`: `string`; \}
+
+Custom Ollama server settings. Defaults to the local server.
+
+###### ollama.headers?
+
+`HeadersInit`
+
+Additional headers for this server.
+
+###### ollama.host
+
+`string`
+
+Base URL without `/v1`, for example `http://localhost:11434`.
+
+#### Returns
+
+`Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `durationMs`: `number`; `durationSeconds`: `number`; `fromCache`: `boolean`; `model`: `string`; `segments`: `object`[]; `text`: `string`; \}\>
+
+The transcript, timed segments, recording length in seconds,
+model, cache status and request duration in milliseconds.
+
+#### Example
+
+```ts
+const result = await transcribeOllama("./interview.wav", {
+  model: "gemma4:12b-mlx",
+});
+console.log(result.text, result.segments);
 ```
