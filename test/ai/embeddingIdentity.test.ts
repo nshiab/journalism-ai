@@ -73,7 +73,7 @@ test("Ollama endpoint and context window are part of the canonical identity", ()
   });
 
   assertEquals(smallContext, {
-    schemaVersion: 3,
+    schemaVersion: 2,
     provider: "ollama",
     backend: "ollama",
     model: "shared-model",
@@ -128,7 +128,7 @@ test("environment-selected identity resolves provider, backend, and model", () =
       },
     ),
     {
-      schemaVersion: 3,
+      schemaVersion: 2,
       provider: "gemini",
       backend: "vertex",
       model: "environment-model",
@@ -145,7 +145,7 @@ test("legacy boolean Ollama selection remains runtime-compatible", () => {
   };
 
   assertEquals(Reflect.apply(getEmbeddingIdentity, undefined, [legacyOptions, {}]), {
-    schemaVersion: 3,
+    schemaVersion: 2,
     provider: "ollama",
     backend: "ollama",
     model: "legacy-model",

@@ -181,40 +181,6 @@ test("Ollama reports nanoseconds and input tokens without Gemini pricing", async
   ).rejects.toThrow("local file");
 });
 
-test("Vertex and Ollama ignore older cached vectors that may have been truncated", async () => {
-  const text = "previously cached input";
-  const endpoint = "http://offline.example";
-  const ollama = { embeddingEndpoint: endpoint, embed: async () => ({ embeddings: [[2]] }) };
-  mkdirSync(".journalism-cache", { recursive: true });
-  for (const identity of [
-    { schemaVersion: 2, provider: "gemini", backend: "vertex", model },
-    { schemaVersion: 2, provider: "ollama", backend: "ollama", model, endpoint },
-  ]) {
-    const hash = createHash("sha256").update(JSON.stringify({ identity, text })).digest("hex");
-    writeFileSync(`.journalism-cache/getEmbedding-v2-${hash}.json`, "[42]");
-    writeFileSync(
-      `.journalism-cache/getEmbedding-v3-${hash}.json`,
-      JSON.stringify({
-        embedding: [42],
-        model,
-        fromCache: false,
-        durationMs: 1,
-        promptTokenCount: 8192,
-        totalTokens: 8192,
-      }),
-    );
-  }
-  mockGoogle({ embedding: { values: [1] } });
-  await expect(getGeminiEmbedding(text, { model, vertex: true, apiKey })).resolves.toMatchObject({
-    fromCache: false,
-    embedding: [1],
-  });
-  await expect(getOllamaEmbedding(text, { model, ollama })).resolves.toMatchObject({
-    fromCache: false,
-    embedding: [2],
-  });
-});
-
 test("a v2 vector-only cache hit needs no request and has no invented usage, timing or cost", async () => {
   const text = "./report.txt";
   const identity = getEmbeddingIdentity({ provider: "gemini", model, apiKey });

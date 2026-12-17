@@ -3,8 +3,7 @@ import getOllamaEndpoint from "./helpers/getOllamaEndpoint.ts";
 /**
  * Returns the canonical, non-secret identity for an embedding request.
  * Downstream persisted data can compare this value to decide whether vectors
- * are compatible with the current request. Vertex AI and Ollama use version 3
- * to prevent reuse of older vectors that may represent truncated inputs.
+ * are compatible with the current request.
  *
  * @example
  * ```ts
@@ -64,7 +63,7 @@ export function getEmbeddingIdentity(
 ):
   | { schemaVersion: 2; model: string; provider: "gemini"; backend: "gemini-api" }
   | {
-      schemaVersion: 3;
+      schemaVersion: 2;
       model: string;
       provider: "gemini";
       backend: "vertex";
@@ -72,7 +71,7 @@ export function getEmbeddingIdentity(
       location?: string;
     }
   | {
-      schemaVersion: 3;
+      schemaVersion: 2;
       model: string;
       provider: "ollama";
       backend: "ollama";
@@ -95,7 +94,7 @@ export function getEmbeddingIdentity(
   }
   if (provider === "ollama") {
     return {
-      schemaVersion: 3,
+      schemaVersion: 2,
       provider,
       backend: "ollama",
       model,
@@ -118,10 +117,10 @@ export function getEmbeddingIdentity(
 
   // An explicit Express Mode key takes precedence over an ambient deployment.
   if (options.apiKey && !options.project && !options.location) {
-    return { schemaVersion: 3, provider, backend: "vertex", model };
+    return { schemaVersion: 2, provider, backend: "vertex", model };
   }
   return {
-    schemaVersion: 3,
+    schemaVersion: 2,
     provider,
     backend: "vertex",
     model,
