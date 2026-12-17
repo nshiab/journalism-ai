@@ -8,7 +8,7 @@
 
 > **transcribeOllama**(`recording`, `options?`): `Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `durationMs`: `number`; `durationSeconds`: `number`; `fromCache`: `boolean`; `model`: `string`; `segments`: `object`[]; `text`: `string`; \}\>
 
-Defined in: [transcribeOllama.ts:61](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/transcribeOllama.ts#L61)
+Defined in: [transcribeOllama.ts:66](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/transcribeOllama.ts#L66)
 
 Transcribes a local WAV recording with Ollama's `/v1/audio/transcriptions`
 endpoint. Choose an audio-capable model. Ollama accepts WAV up to 512 MiB,
@@ -40,25 +40,23 @@ Local WAV file path.
 
 ### options?
 
-Model, server and request settings.
-
 #### beforeRequest?
 
 () => `void` \| `Promise`\<`void`\>
 
-Awaited before each uncached request. Throwing prevents dispatch.
+Runs before each uncached request. The function waits for this callback and cancels the request if it throws.
 
 #### cache?
 
 `boolean`
 
-Cache results locally. Defaults to true.
+Cache transcripts locally. Defaults to `true`.
 
 #### model?
 
 `string`
 
-Defaults to `AI_TRANSCRIPTION_MODEL`.
+Transcription model. Defaults to `AI_TRANSCRIPTION_MODEL`.
 
 #### ollama?
 

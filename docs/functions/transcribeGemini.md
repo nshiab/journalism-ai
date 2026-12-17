@@ -8,7 +8,7 @@
 
 > **transcribeGemini**(`recording`, `options?`): `Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `durationMs`: `number`; `estimatedCost`: `number` \| `null`; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number` \| `null`; `promptTokenCount`: `number` \| `null`; `text`: `string`; `totalTokens`: `number` \| `null`; `words`: `object`[]; \}\>
 
-Defined in: [transcribeGemini.ts:103](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/transcribeGemini.ts#L103)
+Defined in: [transcribeGemini.ts:112](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/transcribeGemini.ts#L112)
 
 Transcribes a WAV, MP3, M4A, FLAC, AAC or OGG recording with Gemini.
 Set `AI_TRANSCRIPTION_MODEL` or pass `model` to select a model that supports
@@ -45,8 +45,6 @@ Local audio file path or Cloud Storage URI (Vertex AI only).
 
 ### options?
 
-Model, authentication and request settings.
-
 #### apiKey?
 
 `string`
@@ -57,19 +55,19 @@ Gemini API key. Defaults to `AI_KEY` for key authentication.
 
 () => `void` \| `Promise`\<`void`\>
 
-Awaited before each uncached request. Throwing prevents dispatch.
+Runs before each uncached request. The function waits for this callback and cancels the request if it throws.
 
 #### cache?
 
 `boolean`
 
-Cache results locally. Defaults to true.
+Cache transcripts locally. Defaults to `true`.
 
 #### credentials?
 
 `string` \| \{ `email`: `string`; `privateKey`: `string`; \}
 
-Vertex service-account JSON path or credentials. Cannot be combined with apiKey or vertex: false.
+Path to a service account JSON file or an object with `email` and `privateKey`. Cannot be combined with `apiKey` or `vertex: false`.
 
 #### location?
 
@@ -81,7 +79,7 @@ Vertex AI location. Defaults to `AI_LOCATION`.
 
 `string`
 
-Defaults to `AI_TRANSCRIPTION_MODEL`.
+Transcription model. Defaults to `AI_TRANSCRIPTION_MODEL`.
 
 #### project?
 
@@ -93,7 +91,7 @@ Vertex AI project. Defaults to `AI_PROJECT`.
 
 `boolean`
 
-Use Vertex AI. An explicit service account implies true.
+Use Vertex AI. Providing service account credentials enables Vertex AI.
 
 ## Returns
 

@@ -52,8 +52,13 @@ const responseSchema = z.object({
  * });
  * console.log(result.text, result.segments);
  * ```
- * @param recording Local WAV file path.
- * @param options Model, server and request settings.
+ *
+ * @param recording - Local WAV file path.
+ * @param options.model - Transcription model. Defaults to `AI_TRANSCRIPTION_MODEL`.
+ * @param options.ollama - Custom Ollama server settings. Defaults to the local server.
+ * @param options.cache - Cache transcripts locally. Defaults to `true`.
+ * @param options.beforeRequest - Runs before each uncached request. The function waits for this callback and cancels the request if it throws.
+ *
  * @returns The transcript, timed segments, recording length in seconds,
  * model, cache status and request duration in milliseconds.
  * @category AI
@@ -61,18 +66,14 @@ const responseSchema = z.object({
 export default async function transcribeOllama(
   recording: string,
   options: {
-    /** Defaults to `AI_TRANSCRIPTION_MODEL`. */
     model?: string;
-    /** Custom Ollama server settings. Defaults to the local server. */
     ollama?: {
       /** Base URL without `/v1`, for example `http://localhost:11434`. */
       host: string;
       /** Additional headers for this server. */
       headers?: HeadersInit;
     };
-    /** Cache results locally. Defaults to true. */
     cache?: boolean;
-    /** Awaited before each uncached request. Throwing prevents dispatch. */
     beforeRequest?: () => Promise<void> | void;
   } = {},
 ): Promise<{

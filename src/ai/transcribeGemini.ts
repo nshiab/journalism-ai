@@ -94,8 +94,17 @@ const resultSchema = transcription.extend({
  * });
  * console.log(result.text);
  * ```
- * @param recording Local audio file path or Cloud Storage URI (Vertex AI only).
- * @param options Model, authentication and request settings.
+ *
+ * @param recording - Local audio file path or Cloud Storage URI (Vertex AI only).
+ * @param options.model - Transcription model. Defaults to `AI_TRANSCRIPTION_MODEL`.
+ * @param options.apiKey - Gemini API key. Defaults to `AI_KEY` for key authentication.
+ * @param options.vertex - Use Vertex AI. Providing service account credentials enables Vertex AI.
+ * @param options.credentials - Path to a service account JSON file or an object with `email` and `privateKey`. Cannot be combined with `apiKey` or `vertex: false`.
+ * @param options.project - Vertex AI project. Defaults to `AI_PROJECT`.
+ * @param options.location - Vertex AI location. Defaults to `AI_LOCATION`.
+ * @param options.cache - Cache transcripts locally. Defaults to `true`.
+ * @param options.beforeRequest - Runs before each uncached request. The function waits for this callback and cancels the request if it throws.
+ *
  * @returns Transcript, timed words, model, cache status, request duration in
  * milliseconds, token counts and estimated USD cost when available.
  * @category AI
@@ -103,21 +112,13 @@ const resultSchema = transcription.extend({
 export default async function transcribeGemini(
   recording: string,
   options: {
-    /** Defaults to `AI_TRANSCRIPTION_MODEL`. */
     model?: string;
-    /** Gemini API key. Defaults to `AI_KEY` for key authentication. */
     apiKey?: string;
-    /** Use Vertex AI. An explicit service account implies true. */
     vertex?: boolean;
-    /** Vertex service-account JSON path or credentials. Cannot be combined with apiKey or vertex: false. */
     credentials?: { email: string; privateKey: string } | string;
-    /** Vertex AI project. Defaults to `AI_PROJECT`. */
     project?: string;
-    /** Vertex AI location. Defaults to `AI_LOCATION`. */
     location?: string;
-    /** Cache results locally. Defaults to true. */
     cache?: boolean;
-    /** Awaited before each uncached request. Throwing prevents dispatch. */
     beforeRequest?: () => Promise<void> | void;
   } = {},
 ): Promise<{
