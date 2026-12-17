@@ -112,7 +112,6 @@ export default async function getGeminiEmbedding(
   embedding: number[];
   model: string;
   fromCache: boolean;
-  /** Milliseconds spent reading and validating this cache hit, or null for a fresh request. */
   cacheDurationMs: number | null;
   durationMs: number | null;
   promptTokenCount: number | null;

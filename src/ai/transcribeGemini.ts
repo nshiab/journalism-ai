@@ -58,15 +58,13 @@ const resultSchema = transcription.extend({
 
 /**
  * Transcribes a WAV, MP3, M4A, FLAC, AAC or OGG recording with Gemini.
+ * Local files are sent inline.
  * Set `AI_TRANSCRIPTION_MODEL` or pass `model` to select a model that supports
  * verbatim transcription with word timestamps.
  *
  * Set `AI_KEY` for the Gemini Developer API or `AI_PROJECT` and `AI_LOCATION`
  * for Vertex AI. Set `vertex: false` to use the Developer API when a project
  * and location are configured.
- *
- * This function sends local files inline and limits them to 256 MiB on
- * Vertex AI and 75 MB on the Developer API.
  *
  * Empty transcripts, incomplete responses and missing word timings throw.
  * Each word has `text`, `start` and `end` in seconds from the start of
@@ -75,7 +73,6 @@ const resultSchema = transcription.extend({
  *
  * Set `diarization: true` to request speaker labels such as `"spk:0"`.
  * Each word includes the segment's label as `speaker` if Gemini supplies it.
- * If Gemini omits the label, the word has no `speaker` field.
  * Labels distinguish voices within one recording. Diarization works best
  * for audio under 15 minutes. On longer recordings, Gemini may omit speech
  * or return inaccurate timestamps without reporting an error.
@@ -137,7 +134,6 @@ export default async function transcribeGemini(
   words: { text: string; start: number; end: number; speaker?: string | null }[];
   model: string;
   fromCache: boolean;
-  /** Milliseconds spent reading and validating this cache hit, or null for a fresh request. */
   cacheDurationMs: number | null;
   durationMs: number;
   promptTokenCount: number | null;

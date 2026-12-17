@@ -8,11 +8,10 @@
 
 > **transcribeOllama**(`recording`, `options?`): `Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `durationMs`: `number`; `durationSeconds`: `number`; `fromCache`: `boolean`; `model`: `string`; `segments`: `object`[]; `text`: `string`; \}\>
 
-Defined in: [transcribeOllama.ts:66](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/transcribeOllama.ts#L66)
+Defined in: [transcribeOllama.ts:65](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/transcribeOllama.ts#L65)
 
 Transcribes a local WAV recording with Ollama's `/v1/audio/transcriptions`
-endpoint. Choose an audio-capable model. Ollama accepts WAV up to 512 MiB,
-two hours and 384 kHz.
+endpoint. Choose an audio-capable model.
 
 Pass `ollama: { host, headers }` for a custom server. The Ollama SDK lacks
 this endpoint, so the function sends the request directly.

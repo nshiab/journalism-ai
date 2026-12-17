@@ -137,7 +137,6 @@ export default function askOllama<TResponse = unknown>(
 ): Promise<{
   response: TResponse;
   fromCache: boolean;
-  /** Milliseconds spent reading and validating this cache hit, or null for a fresh request. */
   cacheDurationMs: number | null;
   prompt: string;
   systemPrompt: string | null;

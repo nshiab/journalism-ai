@@ -26,8 +26,7 @@ const responseSchema = z.object({
 
 /**
  * Transcribes a local WAV recording with Ollama's `/v1/audio/transcriptions`
- * endpoint. Choose an audio-capable model. Ollama accepts WAV up to 512 MiB,
- * two hours and 384 kHz.
+ * endpoint. Choose an audio-capable model.
  *
  * Pass `ollama: { host, headers }` for a custom server. The Ollama SDK lacks
  * this endpoint, so the function sends the request directly.
@@ -82,7 +81,6 @@ export default async function transcribeOllama(
   durationSeconds: number;
   model: string;
   fromCache: boolean;
-  /** Milliseconds spent reading and validating this cache hit, or null for a fresh request. */
   cacheDurationMs: number | null;
   durationMs: number;
 }> {
