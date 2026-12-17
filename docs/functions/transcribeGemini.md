@@ -6,9 +6,9 @@
 
 # Function: transcribeGemini()
 
-> **transcribeGemini**(`recording`, `options?`): `Promise`\<\{ `durationMs`: `number`; `estimatedCost`: `number` \| `null`; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number` \| `null`; `promptTokenCount`: `number` \| `null`; `text`: `string`; `totalTokens`: `number` \| `null`; `words`: `object`[]; \}\>
+> **transcribeGemini**(`recording`, `options?`): `Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `durationMs`: `number`; `estimatedCost`: `number` \| `null`; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number` \| `null`; `promptTokenCount`: `number` \| `null`; `text`: `string`; `totalTokens`: `number` \| `null`; `words`: `object`[]; \}\>
 
-Defined in: [transcribeGemini.ts:106](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/transcribeGemini.ts#L106)
+Defined in: [transcribeGemini.ts:114](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/transcribeGemini.ts#L114)
 
 Transcribes audio verbatim with Gemini Transcribe. Use a WAV, MP3, M4A,
 FLAC, AAC or OGG recording. To extract audio from video, you can run
@@ -34,6 +34,10 @@ Transcripts are cached in `.journalism-cache` by local file content or
 Cloud Storage URI. Replacing a remote object at the same URI can return an
 older transcript. Use `cache: false` to bypass reads and writes. A hit
 preserves the original duration and token counts. Missing counts are null.
+
+`durationMs` measures the original model request. On a cache hit,
+`cacheDurationMs` measures reading and validating the saved transcript.
+Fresh requests return `null` for `cacheDurationMs`.
 
 ## Parameters
 
@@ -97,7 +101,7 @@ Use Vertex AI. An explicit service account implies true.
 
 ## Returns
 
-`Promise`\<\{ `durationMs`: `number`; `estimatedCost`: `number` \| `null`; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number` \| `null`; `promptTokenCount`: `number` \| `null`; `text`: `string`; `totalTokens`: `number` \| `null`; `words`: `object`[]; \}\>
+`Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `durationMs`: `number`; `estimatedCost`: `number` \| `null`; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number` \| `null`; `promptTokenCount`: `number` \| `null`; `text`: `string`; `totalTokens`: `number` \| `null`; `words`: `object`[]; \}\>
 
 Transcript, timed words, model, cache status, request duration in
 milliseconds, token counts and estimated USD cost when available.
@@ -110,6 +114,9 @@ const result = await transcribeGemini("./interview.mp3", {
 });
 console.log(result.text, result.words);
 ```
+`durationMs` measures the original model request. On a cache hit,
+`cacheDurationMs` measures reading and validating the saved transcript.
+Fresh requests return `null` for `cacheDurationMs`.
 
 ```ts
 const result = await transcribeGemini("gs://investigation/interview.wav", {

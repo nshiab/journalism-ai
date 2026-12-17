@@ -6,9 +6,9 @@
 
 # Function: transcribeOllama()
 
-> **transcribeOllama**(`recording`, `options?`): `Promise`\<\{ `durationMs`: `number`; `durationSeconds`: `number`; `fromCache`: `boolean`; `model`: `string`; `segments`: `object`[]; `text`: `string`; \}\>
+> **transcribeOllama**(`recording`, `options?`): `Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `durationMs`: `number`; `durationSeconds`: `number`; `fromCache`: `boolean`; `model`: `string`; `segments`: `object`[]; `text`: `string`; \}\>
 
-Defined in: [transcribeOllama.ts:58](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/transcribeOllama.ts#L58)
+Defined in: [transcribeOllama.ts:62](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/transcribeOllama.ts#L62)
 
 Transcribes a local WAV recording with Ollama's `/v1/audio/transcriptions`
 endpoint. Choose an audio-capable model. Ollama accepts WAV up to 512 MiB,
@@ -26,6 +26,10 @@ when the request succeeds.
 
 The transcript is cached in `.journalism-cache` by default. A hit preserves
 the original request time. Use `cache: false` to bypass reads and writes.
+
+`durationMs` measures the original model request. On a cache hit,
+`cacheDurationMs` measures reading and validating the saved transcript.
+Fresh requests return `null` for `cacheDurationMs`.
 
 ## Parameters
 
@@ -77,7 +81,7 @@ Base URL without `/v1`, for example `http://localhost:11434`.
 
 ## Returns
 
-`Promise`\<\{ `durationMs`: `number`; `durationSeconds`: `number`; `fromCache`: `boolean`; `model`: `string`; `segments`: `object`[]; `text`: `string`; \}\>
+`Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `durationMs`: `number`; `durationSeconds`: `number`; `fromCache`: `boolean`; `model`: `string`; `segments`: `object`[]; `text`: `string`; \}\>
 
 The transcript, timed segments, recording length in seconds,
 model, cache status and request duration in milliseconds.

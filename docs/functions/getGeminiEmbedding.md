@@ -6,9 +6,9 @@
 
 # Function: getGeminiEmbedding()
 
-> **getGeminiEmbedding**(`input`, `options?`): `Promise`\<\{ `durationMs`: `number` \| `null`; `embedding`: `number`[]; `estimatedCost`: `number` \| `null`; `fromCache`: `boolean`; `model`: `string`; `promptTokenCount`: `number` \| `null`; `totalTokens`: `number` \| `null`; \}\>
+> **getGeminiEmbedding**(`input`, `options?`): `Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `durationMs`: `number` \| `null`; `embedding`: `number`[]; `estimatedCost`: `number` \| `null`; `fromCache`: `boolean`; `model`: `string`; `promptTokenCount`: `number` \| `null`; `totalTokens`: `number` \| `null`; \}\>
 
-Defined in: [getGeminiEmbedding.ts:71](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/getGeminiEmbedding.ts#L71)
+Defined in: [getGeminiEmbedding.ts:75](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/getGeminiEmbedding.ts#L75)
 
 Gets one embedding for text or a file with the Gemini Developer API or
 Google Cloud Agent Platform (Vertex AI).
@@ -39,6 +39,10 @@ Use `cache: false` to bypass the cache.
 Cost estimates use standard online USD rates by model and input
 modality. Missing measurements and unsupported estimates are `null`.
 A cache hit preserves the original timing, token counts and estimate.
+
+`durationMs` measures the original model request. On a cache hit,
+`cacheDurationMs` measures reading and validating the saved embedding.
+Fresh requests return `null` for `cacheDurationMs`.
 
 ## Parameters
 
@@ -114,7 +118,7 @@ Use Vertex AI. An explicit service account implies true.
 
 ## Returns
 
-`Promise`\<\{ `durationMs`: `number` \| `null`; `embedding`: `number`[]; `estimatedCost`: `number` \| `null`; `fromCache`: `boolean`; `model`: `string`; `promptTokenCount`: `number` \| `null`; `totalTokens`: `number` \| `null`; \}\>
+`Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `durationMs`: `number` \| `null`; `embedding`: `number`[]; `estimatedCost`: `number` \| `null`; `fromCache`: `boolean`; `model`: `string`; `promptTokenCount`: `number` \| `null`; `totalTokens`: `number` \| `null`; \}\>
 
 The vector, model, cache status, timing, token counts and estimated USD cost.
 

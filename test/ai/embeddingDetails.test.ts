@@ -1,3 +1,4 @@
+import { cacheHit } from "./helpers/cacheHit.ts";
 import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { afterEach, expect, test, vi } from "vite-plus/test";
@@ -56,7 +57,7 @@ test("Vertex sends the bucket URI and clip directly and preserves the original u
     totalTokens: 152,
     estimatedCost: (132 * 12 + 20 * 6.5) / 1_000_000,
   });
-  expect(await getGeminiEmbedding(uri, options)).toEqual({ ...first, fromCache: true });
+  expect(await getGeminiEmbedding(uri, options)).toEqual({ ...first, ...cacheHit });
   expect(requests).toHaveLength(1);
   expect(requests[0].path).toMatch(/:embedContent$/);
   expect(requests[0].body).toMatchObject({
@@ -163,6 +164,7 @@ test("Ollama reports nanoseconds and input tokens without Gemini pricing", async
   expect(result).toEqual({
     embedding: [1],
     durationMs: 2.5,
+    cacheDurationMs: null,
     promptTokenCount: 12,
     totalTokens: 12,
     model: "local",
@@ -170,7 +172,7 @@ test("Ollama reports nanoseconds and input tokens without Gemini pricing", async
   });
   expect(await getOllamaEmbedding("News", { ollama, model: "local" })).toEqual({
     ...result,
-    fromCache: true,
+    ...cacheHit,
   });
   await expect(
     getOllamaEmbedding("gs://bucket/photo.png", {
@@ -193,7 +195,7 @@ test("a v2 vector-only cache hit needs no request and has no invented usage, tim
   expect(await getGeminiEmbedding(text, { model, apiKey, beforeRequest })).toEqual({
     embedding: [42],
     model,
-    fromCache: true,
+    ...cacheHit,
     durationMs: null,
     promptTokenCount: null,
     totalTokens: null,

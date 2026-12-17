@@ -1,3 +1,4 @@
+import { cacheHit } from "./helpers/cacheHit.ts";
 import { existsSync, readdirSync, truncateSync, writeFileSync } from "node:fs";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { transcribeGemini } from "../../src/index.ts";
@@ -73,6 +74,7 @@ test("requests verbatim words, combines all parts once and preserves metadata on
     ],
     model,
     fromCache: false,
+    cacheDurationMs: null,
     durationMs: result.durationMs,
     promptTokenCount: 933,
     outputTokenCount: 119,
@@ -96,7 +98,7 @@ test("requests verbatim words, combines all parts once and preserves metadata on
   writeFileSync("copy.wav", "hello");
   expect(await transcribeGemini("copy.wav", { beforeRequest })).toEqual({
     ...result,
-    fromCache: true,
+    ...cacheHit,
   });
   expect(beforeRequest).toHaveBeenCalledTimes(1);
   expect(fetch).toHaveBeenCalledTimes(1);

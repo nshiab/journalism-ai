@@ -81,6 +81,10 @@ const resultSchema = transcription.extend({
  * older transcript. Use `cache: false` to bypass reads and writes. A hit
  * preserves the original duration and token counts. Missing counts are null.
  *
+ * `durationMs` measures the original model request. On a cache hit,
+ * `cacheDurationMs` measures reading and validating the saved transcript.
+ * Fresh requests return `null` for `cacheDurationMs`.
+ *
  * @example
  * ```ts
  * const result = await transcribeGemini("./interview.mp3", {
@@ -88,6 +92,10 @@ const resultSchema = transcription.extend({
  * });
  * console.log(result.text, result.words);
  * ```
+ * `durationMs` measures the original model request. On a cache hit,
+ * `cacheDurationMs` measures reading and validating the saved transcript.
+ * Fresh requests return `null` for `cacheDurationMs`.
+ *
  * @example
  * ```ts
  * const result = await transcribeGemini("gs://investigation/interview.wav", {
@@ -128,6 +136,8 @@ export default async function transcribeGemini(
   words: { text: string; start: number; end: number }[];
   model: string;
   fromCache: boolean;
+  /** Milliseconds spent reading and validating this cache hit, or null for a fresh request. */
+  cacheDurationMs: number | null;
   durationMs: number;
   promptTokenCount: number | null;
   outputTokenCount: number | null;

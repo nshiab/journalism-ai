@@ -42,6 +42,10 @@ const responseSchema = z.object({
  * The transcript is cached in `.journalism-cache` by default. A hit preserves
  * the original request time. Use `cache: false` to bypass reads and writes.
  *
+ * `durationMs` measures the original model request. On a cache hit,
+ * `cacheDurationMs` measures reading and validating the saved transcript.
+ * Fresh requests return `null` for `cacheDurationMs`.
+ *
  * @example
  * ```ts
  * const result = await transcribeOllama("./interview.wav", {
@@ -78,6 +82,8 @@ export default async function transcribeOllama(
   durationSeconds: number;
   model: string;
   fromCache: boolean;
+  /** Milliseconds spent reading and validating this cache hit, or null for a fresh request. */
+  cacheDurationMs: number | null;
   durationMs: number;
 }> {
   const model = transcriptionModel(options.model);

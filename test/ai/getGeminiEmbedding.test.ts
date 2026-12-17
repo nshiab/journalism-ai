@@ -1,3 +1,4 @@
+import { cacheHit } from "./helpers/cacheHit.ts";
 import { describe, expect, test } from "vite-plus/test";
 import { getGeminiEmbedding } from "../../src/index.ts";
 
@@ -21,7 +22,7 @@ for (const vertex of [false, true]) {
         expect(result.embedding.every(Number.isFinite)).toBe(true);
         expect(await getGeminiEmbedding(input, { vertex })).toEqual({
           ...result,
-          fromCache: true,
+          ...cacheHit,
         });
       });
 

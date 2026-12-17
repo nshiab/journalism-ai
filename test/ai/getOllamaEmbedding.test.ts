@@ -1,3 +1,4 @@
+import { cacheHit } from "./helpers/cacheHit.ts";
 import { describe, expect, test, vi } from "vite-plus/test";
 import { Ollama } from "ollama";
 import { getOllamaEmbedding } from "../../src/index.ts";
@@ -22,7 +23,7 @@ test("caches by default and bypasses the cache without overwriting it", async ()
   expect(first).not.toHaveProperty("estimatedCost");
   const bypass = await getOllamaEmbedding(input, { ...options, cache: false });
   expect(bypass).toMatchObject({ embedding: [2], fromCache: false });
-  expect(await getOllamaEmbedding(input, options)).toEqual({ ...first, fromCache: true });
+  expect(await getOllamaEmbedding(input, options)).toEqual({ ...first, ...cacheHit });
   expect(requests).toBe(2);
 });
 
@@ -91,7 +92,7 @@ describe.skipIf(process.env.CI === "true" || !model || !hasOllama)("live Ollama 
     expect(result.fromCache).toBe(false);
     expect(result.embedding.length).toBeGreaterThan(0);
     expect(result.embedding.every(Number.isFinite)).toBe(true);
-    expect(await getOllamaEmbedding(input)).toEqual({ ...result, fromCache: true });
+    expect(await getOllamaEmbedding(input)).toEqual({ ...result, ...cacheHit });
   });
 
   test("uses a custom client and context window", async () => {

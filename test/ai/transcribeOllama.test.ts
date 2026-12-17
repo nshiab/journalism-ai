@@ -1,3 +1,4 @@
+import { cacheHit } from "./helpers/cacheHit.ts";
 import { readdirSync, readFileSync, truncateSync, writeFileSync } from "node:fs";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { transcribeOllama } from "../../src/index.ts";
@@ -38,6 +39,7 @@ test("sends the audio unchanged as multipart and returns the server's actual seg
     durationSeconds: response.duration,
     durationMs: result.durationMs,
     fromCache: false,
+    cacheDurationMs: null,
     model,
   });
   const [url, { body, method, redirect }] = fetch.mock.calls[0];
@@ -66,7 +68,7 @@ test("keeps hosts, models and contents separate and runs the hook only on dispat
   expect(url).toBe("https://example.test/proxy/v1/audio/transcriptions");
   expect(new Headers(init.headers).get("authorization")).toBe("Bearer private-key");
   writeFileSync("duplicate.wav", readFileSync(recording));
-  expect(await transcribeOllama("duplicate.wav", settings)).toEqual({ ...first, fromCache: true });
+  expect(await transcribeOllama("duplicate.wav", settings)).toEqual({ ...first, ...cacheHit });
   expect(fetch).toHaveBeenCalledTimes(1);
   expect(beforeRequest).toHaveBeenCalledTimes(1);
   await transcribeOllama(recording, { ...settings, cache: false });
