@@ -15,7 +15,6 @@ test("explicit Gemini API selection ignores ambient Vertex configuration", () =>
         model: "shared-model",
         apiKey: "secret",
         cache: true,
-        verbose: true,
       },
       {
         AI_EMBEDDINGS_PROVIDER: "ollama",
@@ -97,20 +96,18 @@ test("custom Ollama adapters require an endpoint identity", () => {
   );
 });
 
-test("credentials, logging, and cache controls do not affect identity", () => {
+test("credentials and cache controls do not affect identity", () => {
   const first = getEmbeddingIdentity({
     provider: "gemini",
     model: "shared-model",
     apiKey: "first-secret",
     cache: true,
-    verbose: true,
   });
   const second = getEmbeddingIdentity({
     provider: "gemini",
     model: "shared-model",
     apiKey: "second-secret",
     cache: false,
-    verbose: false,
   });
 
   assertEquals(first, second);

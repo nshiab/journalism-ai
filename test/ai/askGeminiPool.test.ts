@@ -20,6 +20,7 @@ function fakeGeminiResult<TResponse>(response: TResponse): GeminiDetailedRespons
     tokensPerSecond: 0,
     estimatedCost: null,
     durationMs: 0,
+    cacheDurationMs: null,
     model: "test",
     thoughts: null,
     thoughtsTokenCount: 0,

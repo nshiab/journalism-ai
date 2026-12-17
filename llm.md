@@ -54,9 +54,9 @@ for development commands.
 
 ### askGemini()
 
-> **askGemini**\<`ResponseValue`\>(`prompt`, `options?`): `Promise`\<\{ `durationMs`: `number`; `estimatedCost`: `number` \| `null`; `files`: `object`[]; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number`; `prompt`: `string`; `promptTokenCount`: `number`; `response`: `ResponseValue`; `safetyEnabled`: `boolean`; `systemPrompt`: `string` \| `null`; `thinkingLevel`: `"minimal"` \| `"low"` \| `"medium"` \| `"high"` \| `null`; `thoughts`: `string` \| `null`; `thoughtsTokenCount`: `number`; `tokensPerSecond`: `number` \| `null`; `totalTokens`: `number`; `webSearch`: `boolean`; \}\>
+> **askGemini**\<`ResponseValue`\>(`prompt`, `options?`): `Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `durationMs`: `number`; `estimatedCost`: `number` \| `null`; `files`: `object`[]; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number`; `prompt`: `string`; `promptTokenCount`: `number`; `response`: `ResponseValue`; `safetyEnabled`: `boolean`; `systemPrompt`: `string` \| `null`; `thinkingLevel`: `"minimal"` \| `"low"` \| `"medium"` \| `"high"` \| `null`; `thoughts`: `string` \| `null`; `thoughtsTokenCount`: `number`; `tokensPerSecond`: `number` \| `null`; `totalTokens`: `number`; `webSearch`: `boolean`; \}\>
 
-Defined in: [askGemini.ts:190](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/askGemini.ts#L190)
+Defined in: [askGemini.ts:194](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/askGemini.ts#L194)
 
 Interacts with Google's Gemini models to perform a wide range of tasks,
 from answering questions to analyzing multimedia content.
@@ -64,6 +64,10 @@ from answering questions to analyzing multimedia content.
 **Authentication**: set `AI_KEY` (API key) or `AI_PROJECT` + `AI_LOCATION`
 (Vertex AI) environment variables, or pass credentials directly via options.
 The Gemini Developer API defaults to `v1`.
+
+`durationMs` measures the original model request. On a cache hit,
+`cacheDurationMs` measures reading and validating the saved response,
+excluding `processResponse`. Fresh requests return `null` for `cacheDurationMs`.
 
 **Caching**: `processResponse` runs on fresh and cached answers. Only the
 original answer is saved in `.journalism-cache` after processing succeeds.
@@ -231,7 +235,7 @@ Enable web search grounding (extra cost).
 
 #### Returns
 
-`Promise`\<\{ `durationMs`: `number`; `estimatedCost`: `number` \| `null`; `files`: `object`[]; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number`; `prompt`: `string`; `promptTokenCount`: `number`; `response`: `ResponseValue`; `safetyEnabled`: `boolean`; `systemPrompt`: `string` \| `null`; `thinkingLevel`: `"minimal"` \| `"low"` \| `"medium"` \| `"high"` \| `null`; `thoughts`: `string` \| `null`; `thoughtsTokenCount`: `number`; `tokensPerSecond`: `number` \| `null`; `totalTokens`: `number`; `webSearch`: `boolean`; \}\>
+`Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `durationMs`: `number`; `estimatedCost`: `number` \| `null`; `files`: `object`[]; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number`; `prompt`: `string`; `promptTokenCount`: `number`; `response`: `ResponseValue`; `safetyEnabled`: `boolean`; `systemPrompt`: `string` \| `null`; `thinkingLevel`: `"minimal"` \| `"low"` \| `"medium"` \| `"high"` \| `null`; `thoughts`: `string` \| `null`; `thoughtsTokenCount`: `number`; `tokensPerSecond`: `number` \| `null`; `totalTokens`: `number`; `webSearch`: `boolean`; \}\>
 
 #### Examples
 
@@ -491,9 +495,9 @@ for (const r of results) {
 
 ### askOllama()
 
-> **askOllama**\<`TResponse`\>(`prompt`, `options?`): `Promise`\<\{ `contextWindow`: `number` \| `null`; `durationMs`: `number`; `files`: `object`[]; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number`; `prompt`: `string`; `promptTokenCount`: `number`; `response`: `TResponse`; `systemPrompt`: `string` \| `null`; `temperature`: `number`; `thinkingLevel`: `boolean` \| `"low"` \| `"medium"` \| `"high"` \| `null`; `thoughts`: `string` \| `null`; `tokensPerSecond`: `number` \| `null`; `totalTokens`: `number`; \}\>
+> **askOllama**\<`TResponse`\>(`prompt`, `options?`): `Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `contextWindow`: `number` \| `null`; `durationMs`: `number`; `files`: `object`[]; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number`; `prompt`: `string`; `promptTokenCount`: `number`; `response`: `TResponse`; `systemPrompt`: `string` \| `null`; `temperature`: `number`; `thinkingLevel`: `boolean` \| `"low"` \| `"medium"` \| `"high"` \| `null`; `thoughts`: `string` \| `null`; `tokensPerSecond`: `number` \| `null`; `totalTokens`: `number`; \}\>
 
-Defined in: [askOllama.ts:114](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/askOllama.ts#L114)
+Defined in: [askOllama.ts:118](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/askOllama.ts#L118)
 
 Interacts with a local Ollama model to perform a wide range of tasks.
 
@@ -505,6 +509,10 @@ non-default host.
 
 **File handling**: pass local files via `files: [{ path, type }]`. Only `"image"`
 and `"text"` types are supported for now.
+
+`durationMs` measures the original model request. On a cache hit,
+`cacheDurationMs` measures reading and validating the saved response,
+excluding `processResponse`. Fresh requests return `null` for `cacheDurationMs`.
 
 **Caching**: `processResponse` runs on fresh and cached answers. Only the
 original answer is saved in `.journalism-cache` after processing succeeds.
@@ -604,7 +612,7 @@ Enables reasoning. Pass `true` for models that only support on/off, or `"low"`, 
 
 #### Returns
 
-`Promise`\<\{ `contextWindow`: `number` \| `null`; `durationMs`: `number`; `files`: `object`[]; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number`; `prompt`: `string`; `promptTokenCount`: `number`; `response`: `TResponse`; `systemPrompt`: `string` \| `null`; `temperature`: `number`; `thinkingLevel`: `boolean` \| `"low"` \| `"medium"` \| `"high"` \| `null`; `thoughts`: `string` \| `null`; `tokensPerSecond`: `number` \| `null`; `totalTokens`: `number`; \}\>
+`Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `contextWindow`: `number` \| `null`; `durationMs`: `number`; `files`: `object`[]; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number`; `prompt`: `string`; `promptTokenCount`: `number`; `response`: `TResponse`; `systemPrompt`: `string` \| `null`; `temperature`: `number`; `thinkingLevel`: `boolean` \| `"low"` \| `"medium"` \| `"high"` \| `null`; `thoughts`: `string` \| `null`; `tokensPerSecond`: `number` \| `null`; `totalTokens`: `number`; \}\>
 
 #### Examples
 
@@ -729,10 +737,6 @@ Defaults to `AI_EMBEDDINGS_MODEL`.
 
 Defaults to AI_EMBEDDINGS_PROVIDER, then OLLAMA, then Gemini.
 
-###### verbose?
-
-`boolean`
-
 ###### vertex?
 
 `boolean`
@@ -763,9 +767,9 @@ const identity = getEmbeddingIdentity({
 
 ### getGeminiEmbedding()
 
-> **getGeminiEmbedding**(`input`, `options?`): `Promise`\<\{ `durationMs`: `number` \| `null`; `embedding`: `number`[]; `estimatedCost`: `number` \| `null`; `fromCache`: `boolean`; `model`: `string`; `promptTokenCount`: `number` \| `null`; `totalTokens`: `number` \| `null`; \}\>
+> **getGeminiEmbedding**(`input`, `options?`): `Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `durationMs`: `number` \| `null`; `embedding`: `number`[]; `estimatedCost`: `number` \| `null`; `fromCache`: `boolean`; `model`: `string`; `promptTokenCount`: `number` \| `null`; `totalTokens`: `number` \| `null`; \}\>
 
-Defined in: [getGeminiEmbedding.ts:71](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/getGeminiEmbedding.ts#L71)
+Defined in: [getGeminiEmbedding.ts:76](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/getGeminiEmbedding.ts#L76)
 
 Gets one embedding for text or a file with the Gemini Developer API or
 Google Cloud Agent Platform (Vertex AI).
@@ -796,6 +800,10 @@ Use `cache: false` to bypass the cache.
 Cost estimates use standard online USD rates by model and input
 modality. Missing measurements and unsupported estimates are `null`.
 A cache hit preserves the original timing, token counts and estimate.
+
+`durationMs` measures the original model request. On a cache hit,
+`cacheDurationMs` measures reading and validating the saved embedding.
+Fresh requests return `null` for `cacheDurationMs`.
 
 #### Parameters
 
@@ -857,12 +865,6 @@ Defaults to `AI_EMBEDDINGS_MODEL`.
 
 Vertex AI project. Defaults to `AI_PROJECT`.
 
-###### verbose?
-
-`boolean`
-
-Log input and timing information.
-
 ###### vertex?
 
 `boolean`
@@ -871,7 +873,7 @@ Use Vertex AI. An explicit service account implies true.
 
 #### Returns
 
-`Promise`\<\{ `durationMs`: `number` \| `null`; `embedding`: `number`[]; `estimatedCost`: `number` \| `null`; `fromCache`: `boolean`; `model`: `string`; `promptTokenCount`: `number` \| `null`; `totalTokens`: `number` \| `null`; \}\>
+`Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `durationMs`: `number` \| `null`; `embedding`: `number`[]; `estimatedCost`: `number` \| `null`; `fromCache`: `boolean`; `model`: `string`; `promptTokenCount`: `number` \| `null`; `totalTokens`: `number` \| `null`; \}\>
 
 The vector, model, cache status, timing, token counts and estimated USD cost.
 
@@ -881,7 +883,8 @@ The vector, model, cache status, timing, token counts and estimated USD cost.
 const result = await getGeminiEmbedding("Local reporting matters.", {
   model: "gemini-embedding-2",
 });
-console.log(result.embedding, result.estimatedCost);
+const { embedding, ...details } = result;
+console.log({ ...details, dimensions: embedding.length });
 ```
 
 ```ts
@@ -908,9 +911,9 @@ console.log(clip.embedding);
 
 ### getOllamaEmbedding()
 
-> **getOllamaEmbedding**(`input`, `options?`): `Promise`\<\{ `durationMs`: `number` \| `null`; `embedding`: `number`[]; `fromCache`: `boolean`; `model`: `string`; `promptTokenCount`: `number` \| `null`; `totalTokens`: `number` \| `null`; \}\>
+> **getOllamaEmbedding**(`input`, `options?`): `Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `durationMs`: `number` \| `null`; `embedding`: `number`[]; `fromCache`: `boolean`; `model`: `string`; `promptTokenCount`: `number` \| `null`; `totalTokens`: `number` \| `null`; \}\>
 
-Defined in: [getOllamaEmbedding.ts:42](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/getOllamaEmbedding.ts#L42)
+Defined in: [getOllamaEmbedding.ts:47](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/getOllamaEmbedding.ts#L47)
 
 Gets one embedding for text or a local file using Ollama.
 
@@ -925,6 +928,10 @@ and embed each part separately.
 Results are cached by default in `.journalism-cache`. Local files are keyed
 by content and type. A hit preserves the original timing and token counts.
 Missing measurements are `null`.
+
+`durationMs` measures the original model request. On a cache hit,
+`cacheDurationMs` measures reading and validating the saved embedding.
+Fresh requests return `null` for `cacheDurationMs`.
 
 #### Parameters
 
@@ -992,15 +999,9 @@ Non-secret endpoint required for custom adapters outside the Ollama SDK.
 
 (`request`) => `Promise`\<\{ `embeddings`: `number`[][]; `prompt_eval_count?`: `number`; `total_duration?`: `number`; \}\>
 
-###### verbose?
-
-`boolean`
-
-Log input and timing information.
-
 #### Returns
 
-`Promise`\<\{ `durationMs`: `number` \| `null`; `embedding`: `number`[]; `fromCache`: `boolean`; `model`: `string`; `promptTokenCount`: `number` \| `null`; `totalTokens`: `number` \| `null`; \}\>
+`Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `durationMs`: `number` \| `null`; `embedding`: `number`[]; `fromCache`: `boolean`; `model`: `string`; `promptTokenCount`: `number` \| `null`; `totalTokens`: `number` \| `null`; \}\>
 
 The vector, model, cache status, token counts and duration in milliseconds.
 
@@ -1011,7 +1012,8 @@ const result = await getOllamaEmbedding("Local reporting matters.", {
   model: "nomic-embed-text",
   contextWindow: 8192,
 });
-console.log(result.embedding, result.totalTokens);
+const { embedding, ...details } = result;
+console.log({ ...details, dimensions: embedding.length });
 ```
 
 ```ts

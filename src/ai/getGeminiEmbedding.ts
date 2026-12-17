@@ -36,12 +36,17 @@ import readVertexCredentials from "./helpers/readVertexCredentials.ts";
  * modality. Missing measurements and unsupported estimates are `null`.
  * A cache hit preserves the original timing, token counts and estimate.
  *
+ * `durationMs` measures the original model request. On a cache hit,
+ * `cacheDurationMs` measures reading and validating the saved embedding.
+ * Fresh requests return `null` for `cacheDurationMs`.
+ *
  * @example
  * ```ts
  * const result = await getGeminiEmbedding("Local reporting matters.", {
  *   model: "gemini-embedding-2",
  * });
- * console.log(result.embedding, result.estimatedCost);
+ * const { embedding, ...details } = result;
+ * console.log({ ...details, dimensions: embedding.length });
  * ```
  * @example
  * ```ts
@@ -100,8 +105,6 @@ export default async function getGeminiEmbedding(
         };
     /** Cache results locally. Defaults to true. */
     cache?: boolean;
-    /** Log input and timing information. */
-    verbose?: boolean;
     /** Awaited before each uncached request. Throwing prevents dispatch. */
     beforeRequest?: () => Promise<void> | void;
   } = {},
@@ -109,6 +112,8 @@ export default async function getGeminiEmbedding(
   embedding: number[];
   model: string;
   fromCache: boolean;
+  /** Milliseconds spent reading and validating this cache hit, or null for a fresh request. */
+  cacheDurationMs: number | null;
   durationMs: number | null;
   promptTokenCount: number | null;
   totalTokens: number | null;

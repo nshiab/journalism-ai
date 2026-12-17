@@ -18,13 +18,18 @@ import { requestEmbedding } from "./helpers/embeddingCache.ts";
  * by content and type. A hit preserves the original timing and token counts.
  * Missing measurements are `null`.
  *
+ * `durationMs` measures the original model request. On a cache hit,
+ * `cacheDurationMs` measures reading and validating the saved embedding.
+ * Fresh requests return `null` for `cacheDurationMs`.
+ *
  * @example
  * ```ts
  * const result = await getOllamaEmbedding("Local reporting matters.", {
  *   model: "nomic-embed-text",
  *   contextWindow: 8192,
  * });
- * console.log(result.embedding, result.totalTokens);
+ * const { embedding, ...details } = result;
+ * console.log({ ...details, dimensions: embedding.length });
  * ```
  * @example
  * ```ts
@@ -60,8 +65,6 @@ export default async function getOllamaEmbedding(
     contextWindow?: number;
     /** Cache results locally. Defaults to true. */
     cache?: boolean;
-    /** Log input and timing information. */
-    verbose?: boolean;
     /** Awaited before each uncached request. Throwing prevents dispatch. */
     beforeRequest?: () => Promise<void> | void;
   } = {},
@@ -69,6 +72,8 @@ export default async function getOllamaEmbedding(
   embedding: number[];
   model: string;
   fromCache: boolean;
+  /** Milliseconds spent reading and validating this cache hit, or null for a fresh request. */
+  cacheDurationMs: number | null;
   durationMs: number | null;
   promptTokenCount: number | null;
   totalTokens: number | null;

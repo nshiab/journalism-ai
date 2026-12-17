@@ -39,6 +39,10 @@ type OllamaDetailedResponse = Awaited<ReturnType<typeof askOllama>>;
  * **File handling**: pass local files via `files: [{ path, type }]`. Only `"image"`
  * and `"text"` types are supported for now.
  *
+ * `durationMs` measures the original model request. On a cache hit,
+ * `cacheDurationMs` measures reading and validating the saved response,
+ * excluding `processResponse`. Fresh requests return `null` for `cacheDurationMs`.
+ *
  * **Caching**: `processResponse` runs on fresh and cached answers. Only the
  * original answer is saved in `.journalism-cache` after processing succeeds.
  * If the callback throws or rejects, the entry is discarded and the next call
@@ -133,6 +137,8 @@ export default function askOllama<TResponse = unknown>(
 ): Promise<{
   response: TResponse;
   fromCache: boolean;
+  /** Milliseconds spent reading and validating this cache hit, or null for a fresh request. */
+  cacheDurationMs: number | null;
   prompt: string;
   systemPrompt: string | null;
   thinkingLevel: boolean | "low" | "medium" | "high" | null;
@@ -228,7 +234,7 @@ export default async function askOllama(
           schemaJson: options.schemaJson,
         });
 
-  return executeAIRequest<OllamaDetailedResponse>({
+  return executeAIRequest<Omit<OllamaDetailedResponse, "cacheDurationMs">>({
     cacheFile: cache?.cacheFile,
     decode: (value) => ollamaCachedResponse.parse(value),
     processResult(result) {

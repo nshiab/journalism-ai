@@ -16,6 +16,7 @@ export function initCache(hashInput: unknown, prefix = "askAI"): { cacheFile: st
 }
 
 /**
+ * Time each cache read and validation before any caller processing.
  * Serve validated hits without pacing. A rejected hit is discarded so that
  * the caller can retry. Never remove a newer response written during processing.
  */
@@ -24,13 +25,16 @@ export async function executeAIRequest<T extends { fromCache: boolean }>(options
   decode: (value: unknown) => T;
   send: () => Promise<T>;
   processResult?: (result: T) => Promise<T>;
-}): Promise<T> {
+}): Promise<T & { cacheDurationMs: number | null }> {
   const { cacheFile, decode, send, processResult } = options;
   if (cacheFile && existsSync(cacheFile)) {
+    const start = performance.now();
     const saved = readFileSync(cacheFile, "utf8");
     try {
       const hit = { ...decode(JSON.parse(saved)), fromCache: true };
-      return processResult ? await processResult(hit) : hit;
+      const cacheDurationMs = performance.now() - start;
+      const result = processResult ? await processResult(hit) : hit;
+      return { ...result, cacheDurationMs };
     } catch (error) {
       if (existsSync(cacheFile) && readFileSync(cacheFile, "utf8") === saved) {
         rmSync(cacheFile, { force: true });
@@ -42,7 +46,7 @@ export async function executeAIRequest<T extends { fromCache: boolean }>(options
   const original = await send();
   const result = processResult ? await processResult(original) : original;
   if (cacheFile) writeFileSync(cacheFile, JSON.stringify(original));
-  return result;
+  return { ...result, cacheDurationMs: null };
 }
 
 /** Run the pacing hook after preparing the payload. Exclude its wait from the duration. */

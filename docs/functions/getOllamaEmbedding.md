@@ -6,9 +6,9 @@
 
 # Function: getOllamaEmbedding()
 
-> **getOllamaEmbedding**(`input`, `options?`): `Promise`\<\{ `durationMs`: `number` \| `null`; `embedding`: `number`[]; `fromCache`: `boolean`; `model`: `string`; `promptTokenCount`: `number` \| `null`; `totalTokens`: `number` \| `null`; \}\>
+> **getOllamaEmbedding**(`input`, `options?`): `Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `durationMs`: `number` \| `null`; `embedding`: `number`[]; `fromCache`: `boolean`; `model`: `string`; `promptTokenCount`: `number` \| `null`; `totalTokens`: `number` \| `null`; \}\>
 
-Defined in: [getOllamaEmbedding.ts:42](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/getOllamaEmbedding.ts#L42)
+Defined in: [getOllamaEmbedding.ts:47](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/getOllamaEmbedding.ts#L47)
 
 Gets one embedding for text or a local file using Ollama.
 
@@ -23,6 +23,10 @@ and embed each part separately.
 Results are cached by default in `.journalism-cache`. Local files are keyed
 by content and type. A hit preserves the original timing and token counts.
 Missing measurements are `null`.
+
+`durationMs` measures the original model request. On a cache hit,
+`cacheDurationMs` measures reading and validating the saved embedding.
+Fresh requests return `null` for `cacheDurationMs`.
 
 ## Parameters
 
@@ -90,15 +94,9 @@ Non-secret endpoint required for custom adapters outside the Ollama SDK.
 
 (`request`) => `Promise`\<\{ `embeddings`: `number`[][]; `prompt_eval_count?`: `number`; `total_duration?`: `number`; \}\>
 
-#### verbose?
-
-`boolean`
-
-Log input and timing information.
-
 ## Returns
 
-`Promise`\<\{ `durationMs`: `number` \| `null`; `embedding`: `number`[]; `fromCache`: `boolean`; `model`: `string`; `promptTokenCount`: `number` \| `null`; `totalTokens`: `number` \| `null`; \}\>
+`Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `durationMs`: `number` \| `null`; `embedding`: `number`[]; `fromCache`: `boolean`; `model`: `string`; `promptTokenCount`: `number` \| `null`; `totalTokens`: `number` \| `null`; \}\>
 
 The vector, model, cache status, token counts and duration in milliseconds.
 
@@ -109,7 +107,8 @@ const result = await getOllamaEmbedding("Local reporting matters.", {
   model: "nomic-embed-text",
   contextWindow: 8192,
 });
-console.log(result.embedding, result.totalTokens);
+const { embedding, ...details } = result;
+console.log({ ...details, dimensions: embedding.length });
 ```
 
 ```ts

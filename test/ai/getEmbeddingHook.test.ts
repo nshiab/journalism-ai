@@ -1,3 +1,4 @@
+import { cacheHit } from "./helpers/cacheHit.ts";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 import { getGeminiEmbedding, getOllamaEmbedding } from "../../src/index.ts";
 
@@ -62,8 +63,8 @@ for (const backend of backends) {
     const second = await embed(() => {
       throw new Error("cache hit called hook");
     });
-    expect(second).toEqual({ ...first, fromCache: true });
-    expect(await embed()).toEqual(second);
+    expect(second).toEqual({ ...first, ...cacheHit });
+    expect(await embed()).toEqual({ ...second, ...cacheHit });
     expect(hook).toHaveBeenCalledTimes(1);
     expect(dispatch).toHaveBeenCalledTimes(1);
   });
