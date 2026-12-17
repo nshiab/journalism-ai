@@ -60,6 +60,7 @@ test("Vertex sends the bucket URI and clip directly and preserves the original u
   expect(requests).toHaveLength(1);
   expect(requests[0].path).toMatch(/:embedContent$/);
   expect(requests[0].body).toMatchObject({
+    embedContentConfig: { autoTruncate: false },
     content: { parts: [{ fileData: { fileUri: uri, mimeType: "video/mp4" }, videoMetadata }] },
   });
 
@@ -115,11 +116,42 @@ test("reads token counts from the Vertex predict response when usageMetadata is 
     model: "text-embedding-005",
   });
   expect(requests[0].path).toMatch(/:predict$/);
+  expect(requests[0].body).toMatchObject({ parameters: { autoTruncate: false } });
   expect(result).toMatchObject({
     promptTokenCount: 10,
     totalTokens: 10,
     estimatedCost: null,
   });
+});
+
+test.each([
+  { model, response: { embedding: { values: [1] }, truncated: true } },
+  {
+    model: "text-embedding-005",
+    response: { predictions: [{ embeddings: { values: [1], statistics: { truncated: true } } }] },
+  },
+])("Vertex rejects a truncated $model response before caching it", async ({ model, response }) => {
+  const requests = mockGoogle(response, response);
+  for (let i = 0; i < 2; i++) {
+    await expect(getGeminiEmbedding("long input", { apiKey, vertex: true, model })).rejects.toThrow(
+      /truncated/i,
+    );
+  }
+  expect(requests).toHaveLength(2);
+});
+
+test("extra JavaScript options cannot enable truncation", async () => {
+  const options = { model, truncate: true, autoTruncate: true, cache: false };
+  const requests = mockGoogle({ embedding: { values: [1] } });
+  await getGeminiEmbedding("News", { ...options, apiKey, vertex: true });
+  expect(requests[0].body).toMatchObject({ embedContentConfig: { autoTruncate: false } });
+
+  const embed = vi.fn(async () => ({ embeddings: [[1]] }));
+  await getOllamaEmbedding("News", {
+    ...options,
+    ollama: { embeddingEndpoint: "http://offline.example", embed },
+  });
+  expect(embed).toHaveBeenCalledWith(expect.objectContaining({ truncate: false }));
 });
 
 test("Ollama reports nanoseconds and input tokens without Gemini pricing", async () => {

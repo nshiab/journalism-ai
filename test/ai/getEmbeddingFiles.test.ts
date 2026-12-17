@@ -50,6 +50,7 @@ test("Ollama receives literal text, UTF-8 file contents, or one structured media
     [path, "Montréal", { image: encoded }, { audio: encoded }].map((input) => ({
       input,
       model: options.model,
+      truncate: false,
       options: { num_ctx: 8192 },
     })),
   );
@@ -133,7 +134,9 @@ test.each([false, true])(
     await getGeminiEmbedding("article.txt", { ...options, file: { type: "text" } });
     const textContent = { parts: [{ text: "Montréal" }] };
     expect(requests[0]).toMatchObject(
-      vertex ? { content: textContent } : { requests: [{ content: textContent }] },
+      vertex
+        ? { content: textContent, embedContentConfig: { autoTruncate: false } }
+        : { requests: [{ content: textContent }] },
     );
     const videoMetadata = { startOffset: "1s", endOffset: "5s", fps: 0.5 };
     const cases: [string, NonNullable<GeminiOptions["file"]>, string][] = [
@@ -152,10 +155,31 @@ test.each([false, true])(
         ...(file.type === "video" ? { videoMetadata } : {}),
       };
       const content = { parts: [part] };
-      expect(requests.at(-1)).toMatchObject(vertex ? { content } : { requests: [{ content }] });
+      expect(requests.at(-1)).toMatchObject(
+        vertex
+          ? { content, embedContentConfig: { autoTruncate: false } }
+          : { requests: [{ content }] },
+      );
     }
   },
 );
+
+test("Vertex preserves unrelated invalid argument errors", async () => {
+  const message = "The provided video format is unsupported";
+  const { fetch } = recordRequests(
+    { error: { code: 400, message, status: "INVALID_ARGUMENT" } },
+    400,
+  );
+  vi.stubGlobal("fetch", fetch);
+  await expect(
+    getGeminiEmbedding("gs://bucket/video.mp4", {
+      model,
+      vertex: true,
+      apiKey: "test",
+      file: { type: "video" },
+    }),
+  ).rejects.toThrow(message);
+});
 
 test("file cache tracks MIME type and clip settings separately from vector identity", async () => {
   vi.stubEnv("AI_EMBEDDINGS_PROVIDER", "ollama");

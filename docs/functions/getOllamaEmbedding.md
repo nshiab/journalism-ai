@@ -8,13 +8,17 @@
 
 > **getOllamaEmbedding**(`input`, `options?`): `Promise`\<\{ `durationMs`: `number` \| `null`; `embedding`: `number`[]; `fromCache`: `boolean`; `model`: `string`; `promptTokenCount`: `number` \| `null`; `totalTokens`: `number` \| `null`; \}\>
 
-Defined in: [getOllamaEmbedding.ts:38](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/getOllamaEmbedding.ts#L38)
+Defined in: [getOllamaEmbedding.ts:42](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/getOllamaEmbedding.ts#L42)
 
 Gets one embedding for text or a local file using Ollama.
 
 Set `file.type` to read UTF-8 text, an image or audio. Media is passed to
 the model without conversion. Supported formats depend on your model and
 Ollama version. PDFs and videos are rejected before sending a request.
+
+Automatic truncation is always disabled. Ollama rejects inputs that exceed
+the context window. Split long documents or recordings into smaller parts
+and embed each part separately.
 
 Results are cached by default in `.journalism-cache`. Local files are keyed
 by content and type. A hit preserves the original timing and token counts.

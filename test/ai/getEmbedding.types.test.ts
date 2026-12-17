@@ -31,6 +31,13 @@ test("the embedding function selects the provider", () => {
   expectTypeOf<{ ollama: true }>().not.toExtend<OllamaOptions>();
 });
 
+test("embedding options do not expose truncation controls", () => {
+  expectTypeOf<OllamaOptions>().not.toHaveProperty("truncate");
+  expectTypeOf<GeminiOptions>().not.toHaveProperty("autoTruncate");
+  type Request = Parameters<NonNullable<OllamaOptions["ollama"]>["embed"]>[0];
+  expectTypeOf<Request>().not.toHaveProperty("truncate");
+});
+
 test("files need an explicit type and only Gemini videos accept metadata", () => {
   expectTypeOf<{ file: true }>().not.toExtend<GeminiOptions | OllamaOptions>();
   expectTypeOf<{ file: {} }>().not.toExtend<GeminiOptions | OllamaOptions>();

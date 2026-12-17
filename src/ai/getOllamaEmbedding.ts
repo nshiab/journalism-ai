@@ -10,6 +10,10 @@ import { requestEmbedding } from "./helpers/embeddingCache.ts";
  * the model without conversion. Supported formats depend on your model and
  * Ollama version. PDFs and videos are rejected before sending a request.
  *
+ * Automatic truncation is always disabled. Ollama rejects inputs that exceed
+ * the context window. Split long documents or recordings into smaller parts
+ * and embed each part separately.
+ *
  * Results are cached by default in `.journalism-cache`. Local files are keyed
  * by content and type. A hit preserves the original timing and token counts.
  * Missing measurements are `null`.
@@ -83,6 +87,7 @@ export default async function getOllamaEmbedding(
           : file?.type === "audio"
             ? { audio: content }
             : content,
+      truncate: false,
       options: { num_ctx: contextWindow },
     };
     const { result: response, durationMs } = await dispatchRequest(beforeRequest, () =>

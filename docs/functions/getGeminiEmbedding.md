@@ -8,7 +8,7 @@
 
 > **getGeminiEmbedding**(`input`, `options?`): `Promise`\<\{ `durationMs`: `number` \| `null`; `embedding`: `number`[]; `estimatedCost`: `number` \| `null`; `fromCache`: `boolean`; `model`: `string`; `promptTokenCount`: `number` \| `null`; `totalTokens`: `number` \| `null`; \}\>
 
-Defined in: [getGeminiEmbedding.ts:63](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/getGeminiEmbedding.ts#L63)
+Defined in: [getGeminiEmbedding.ts:71](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/getGeminiEmbedding.ts#L71)
 
 Gets one embedding for text or a file with the Gemini Developer API or
 Google Cloud Agent Platform (Vertex AI).
@@ -22,6 +22,14 @@ Set `file.type` explicitly. Local text is read as UTF-8. Use a
 matching extension for images, audio and videos. Supported formats depend on
 the model. Cloud Storage files (`gs://`) require Vertex AI. Use a local file
 with the Gemini Developer API.
+
+Vertex AI requests always disable automatic truncation. Split long documents
+or recordings into smaller parts and embed each part separately. If Vertex AI
+reports truncation, the function throws without caching the vector. Check
+media limits separately.
+
+The Google JavaScript SDK cannot disable automatic truncation in Gemini
+Developer API mode. Developer API requests keep their default behavior.
 
 Results are saved in `.journalism-cache` by default. Local files
 are keyed by content, type and video settings. Remote files are cached by URI.
