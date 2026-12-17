@@ -22,8 +22,7 @@ import readVertexCredentials from "./helpers/readVertexCredentials.ts";
  * Vertex AI requests always disable automatic truncation. Split long documents
  * or recordings into smaller parts and embed each part separately. If Vertex AI
  * reports truncation, the function throws without caching the vector. Check
- * media limits separately. Gemini Embedding 2 may accept audio beyond its
- * documented 180-second limit.
+ * media limits separately.
  *
  * The Google JavaScript SDK cannot disable automatic truncation in Gemini
  * Developer API mode. Developer API requests keep their default behavior.

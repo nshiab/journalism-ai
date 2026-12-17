@@ -765,7 +765,7 @@ const identity = getEmbeddingIdentity({
 
 > **getGeminiEmbedding**(`input`, `options?`): `Promise`\<\{ `durationMs`: `number` \| `null`; `embedding`: `number`[]; `estimatedCost`: `number` \| `null`; `fromCache`: `boolean`; `model`: `string`; `promptTokenCount`: `number` \| `null`; `totalTokens`: `number` \| `null`; \}\>
 
-Defined in: [getGeminiEmbedding.ts:72](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/getGeminiEmbedding.ts#L72)
+Defined in: [getGeminiEmbedding.ts:71](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/getGeminiEmbedding.ts#L71)
 
 Gets one embedding for text or a file with the Gemini Developer API or
 Google Cloud Agent Platform (Vertex AI).
@@ -783,8 +783,7 @@ with the Gemini Developer API.
 Vertex AI requests always disable automatic truncation. Split long documents
 or recordings into smaller parts and embed each part separately. If Vertex AI
 reports truncation, the function throws without caching the vector. Check
-media limits separately. Gemini Embedding 2 may accept audio beyond its
-documented 180-second limit.
+media limits separately.
 
 The Google JavaScript SDK cannot disable automatic truncation in Gemini
 Developer API mode. Developer API requests keep their default behavior.
