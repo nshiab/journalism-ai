@@ -657,15 +657,14 @@ console.log(`${result.totalTokens} tokens in ${result.durationMs}ms`);
 
 ### getEmbeddingIdentity()
 
-> **getEmbeddingIdentity**(`options?`, `environment?`): \{ `backend`: `"gemini-api"`; `model`: `string`; `provider`: `"gemini"`; `schemaVersion`: `2`; \} \| \{ `backend`: `"vertex"`; `location?`: `string`; `model`: `string`; `project?`: `string`; `provider`: `"gemini"`; `schemaVersion`: `2`; `truncate`: `false`; \} \| \{ `backend`: `"ollama"`; `contextWindow?`: `number`; `endpoint`: `string`; `model`: `string`; `provider`: `"ollama"`; `schemaVersion`: `2`; `truncate`: `false`; \}
+> **getEmbeddingIdentity**(`options?`, `environment?`): \{ `backend`: `"gemini-api"`; `model`: `string`; `provider`: `"gemini"`; `schemaVersion`: `2`; \} \| \{ `backend`: `"vertex"`; `location?`: `string`; `model`: `string`; `project?`: `string`; `provider`: `"gemini"`; `schemaVersion`: `3`; \} \| \{ `backend`: `"ollama"`; `contextWindow?`: `number`; `endpoint`: `string`; `model`: `string`; `provider`: `"ollama"`; `schemaVersion`: `3`; \}
 
-Defined in: [getEmbeddingIdentity.ts:25](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/getEmbeddingIdentity.ts#L25)
+Defined in: [getEmbeddingIdentity.ts:24](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/getEmbeddingIdentity.ts#L24)
 
 Returns the canonical, non-secret identity for an embedding request.
 Downstream persisted data can compare this value to decide whether vectors
-are compatible with the current request. Vertex AI and Ollama identities
-include `truncate: false` so vectors created before truncation was disabled
-must be regenerated.
+are compatible with the current request. Vertex AI and Ollama use version 3
+to prevent reuse of older vectors that may represent truncated inputs.
 
 #### Parameters
 
@@ -747,7 +746,7 @@ Environment used to resolve omitted values.
 
 #### Returns
 
-\{ `backend`: `"gemini-api"`; `model`: `string`; `provider`: `"gemini"`; `schemaVersion`: `2`; \} \| \{ `backend`: `"vertex"`; `location?`: `string`; `model`: `string`; `project?`: `string`; `provider`: `"gemini"`; `schemaVersion`: `2`; `truncate`: `false`; \} \| \{ `backend`: `"ollama"`; `contextWindow?`: `number`; `endpoint`: `string`; `model`: `string`; `provider`: `"ollama"`; `schemaVersion`: `2`; `truncate`: `false`; \}
+\{ `backend`: `"gemini-api"`; `model`: `string`; `provider`: `"gemini"`; `schemaVersion`: `2`; \} \| \{ `backend`: `"vertex"`; `location?`: `string`; `model`: `string`; `project?`: `string`; `provider`: `"gemini"`; `schemaVersion`: `3`; \} \| \{ `backend`: `"ollama"`; `contextWindow?`: `number`; `endpoint`: `string`; `model`: `string`; `provider`: `"ollama"`; `schemaVersion`: `3`; \}
 
 The canonical identity used by embedding caches.
 
@@ -767,7 +766,7 @@ const identity = getEmbeddingIdentity({
 
 > **getGeminiEmbedding**(`input`, `options?`): `Promise`\<\{ `durationMs`: `number` \| `null`; `embedding`: `number`[]; `estimatedCost`: `number` \| `null`; `fromCache`: `boolean`; `model`: `string`; `promptTokenCount`: `number` \| `null`; `totalTokens`: `number` \| `null`; \}\>
 
-Defined in: [getGeminiEmbedding.ts:70](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/getGeminiEmbedding.ts#L70)
+Defined in: [getGeminiEmbedding.ts:72](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/getGeminiEmbedding.ts#L72)
 
 Gets one embedding for text or a file with the Gemini Developer API or
 Google Cloud Agent Platform (Vertex AI).
@@ -782,12 +781,14 @@ matching extension for images, audio and videos. Supported formats depend on
 the model. Cloud Storage files (`gs://`) require Vertex AI. Use a local file
 with the Gemini Developer API.
 
-Vertex AI requests set `autoTruncate: false` so inputs that exceed the
-token limit can fail. If Vertex AI reports truncation, the function throws
-without caching the vector. Check media limits separately. For example,
-Gemini Embedding 2 may accept audio beyond its documented 180-second limit.
-The Google JavaScript SDK rejects this setting in Gemini Developer API mode,
-so Developer API requests keep their default behavior.
+Vertex AI requests always disable automatic truncation. Split long documents
+or recordings into smaller parts and embed each part separately. If Vertex AI
+reports truncation, the function throws without caching the vector. Check
+media limits separately. Gemini Embedding 2 may accept audio beyond its
+documented 180-second limit.
+
+The Google JavaScript SDK cannot disable automatic truncation in Gemini
+Developer API mode. Developer API requests keep their default behavior.
 
 Results are saved in `.journalism-cache` by default. Local files
 are keyed by content, type and video settings. Remote files are cached by URI.
@@ -911,7 +912,7 @@ console.log(clip.embedding);
 
 > **getOllamaEmbedding**(`input`, `options?`): `Promise`\<\{ `durationMs`: `number` \| `null`; `embedding`: `number`[]; `fromCache`: `boolean`; `model`: `string`; `promptTokenCount`: `number` \| `null`; `totalTokens`: `number` \| `null`; \}\>
 
-Defined in: [getOllamaEmbedding.ts:41](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/getOllamaEmbedding.ts#L41)
+Defined in: [getOllamaEmbedding.ts:42](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/getOllamaEmbedding.ts#L42)
 
 Gets one embedding for text or a local file using Ollama.
 
@@ -919,8 +920,9 @@ Set `file.type` to read UTF-8 text, an image or audio. Media is passed to
 the model without conversion. Supported formats depend on your model and
 Ollama version. PDFs and videos are rejected before sending a request.
 
-Requests disable automatic truncation. Ollama rejects inputs that exceed
-the context window. Split long inputs before embedding them.
+Automatic truncation is always disabled. Ollama rejects inputs that exceed
+the context window. Split long documents or recordings into smaller parts
+and embed each part separately.
 
 Results are cached by default in `.journalism-cache`. Local files are keyed
 by content and type. A hit preserves the original timing and token counts.
@@ -980,7 +982,7 @@ Defaults to `AI_EMBEDDINGS_MODEL`.
 
 \{ `embeddingEndpoint?`: `string`; `embed`(`request`): `Promise`\<\{ `embeddings`: `number`[][]; `prompt_eval_count?`: `number`; `total_duration?`: `number`; \}\>; \}
 
-Custom Ollama client. Defaults to the local Ollama server.
+Custom Ollama client. Forward the complete request unchanged. Defaults to the local Ollama server.
 
 ###### ollama.embeddingEndpoint?
 

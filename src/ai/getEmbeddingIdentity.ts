@@ -3,9 +3,8 @@ import getOllamaEndpoint from "./helpers/getOllamaEndpoint.ts";
 /**
  * Returns the canonical, non-secret identity for an embedding request.
  * Downstream persisted data can compare this value to decide whether vectors
- * are compatible with the current request. Vertex AI and Ollama identities
- * include `truncate: false` so vectors created before truncation was disabled
- * must be regenerated.
+ * are compatible with the current request. Vertex AI and Ollama use version 3
+ * to prevent reuse of older vectors that may represent truncated inputs.
  *
  * @example
  * ```ts
@@ -37,8 +36,6 @@ export function getEmbeddingIdentity(
       embed(request: {
         model: string;
         input: string | string[] | { image: string } | { audio: string };
-        /** Always sent as false. Custom clients must forward this setting. */
-        truncate?: boolean;
         options?: { num_ctx?: number };
       }): Promise<{ embeddings: number[][]; prompt_eval_count?: number; total_duration?: number }>;
     };
@@ -67,20 +64,18 @@ export function getEmbeddingIdentity(
 ):
   | { schemaVersion: 2; model: string; provider: "gemini"; backend: "gemini-api" }
   | {
-      schemaVersion: 2;
+      schemaVersion: 3;
       model: string;
       provider: "gemini";
       backend: "vertex";
-      truncate: false;
       project?: string;
       location?: string;
     }
   | {
-      schemaVersion: 2;
+      schemaVersion: 3;
       model: string;
       provider: "ollama";
       backend: "ollama";
-      truncate: false;
       endpoint: string;
       contextWindow?: number;
     } {
@@ -100,10 +95,9 @@ export function getEmbeddingIdentity(
   }
   if (provider === "ollama") {
     return {
-      schemaVersion: 2,
+      schemaVersion: 3,
       provider,
       backend: "ollama",
-      truncate: false,
       model,
       endpoint: getOllamaEndpoint(typeof options.ollama === "object" ? options.ollama : undefined),
       ...(options.contextWindow === undefined ? {} : { contextWindow: options.contextWindow }),
@@ -124,13 +118,12 @@ export function getEmbeddingIdentity(
 
   // An explicit Express Mode key takes precedence over an ambient deployment.
   if (options.apiKey && !options.project && !options.location) {
-    return { schemaVersion: 2, provider, backend: "vertex", truncate: false, model };
+    return { schemaVersion: 3, provider, backend: "vertex", model };
   }
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     provider,
     backend: "vertex",
-    truncate: false,
     model,
     ...(project === undefined ? {} : { project }),
     ...(location === undefined ? {} : { location }),

@@ -19,12 +19,14 @@ import readVertexCredentials from "./helpers/readVertexCredentials.ts";
  * the model. Cloud Storage files (`gs://`) require Vertex AI. Use a local file
  * with the Gemini Developer API.
  *
- * Vertex AI requests set `autoTruncate: false` so inputs that exceed the
- * token limit can fail. If Vertex AI reports truncation, the function throws
- * without caching the vector. Check media limits separately. For example,
- * Gemini Embedding 2 may accept audio beyond its documented 180-second limit.
- * The Google JavaScript SDK rejects this setting in Gemini Developer API mode,
- * so Developer API requests keep their default behavior.
+ * Vertex AI requests always disable automatic truncation. Split long documents
+ * or recordings into smaller parts and embed each part separately. If Vertex AI
+ * reports truncation, the function throws without caching the vector. Check
+ * media limits separately. Gemini Embedding 2 may accept audio beyond its
+ * documented 180-second limit.
+ *
+ * The Google JavaScript SDK cannot disable automatic truncation in Gemini
+ * Developer API mode. Developer API requests keep their default behavior.
  *
  * Results are saved in `.journalism-cache` by default. Local files
  * are keyed by content, type and video settings. Remote files are cached by URI.

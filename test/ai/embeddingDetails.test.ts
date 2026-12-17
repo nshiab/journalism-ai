@@ -140,6 +140,20 @@ test.each([
   expect(requests).toHaveLength(2);
 });
 
+test("extra JavaScript options cannot enable truncation", async () => {
+  const options = { model, truncate: true, autoTruncate: true, cache: false };
+  const requests = mockGoogle({ embedding: { values: [1] } });
+  await getGeminiEmbedding("News", { ...options, apiKey, vertex: true });
+  expect(requests[0].body).toMatchObject({ embedContentConfig: { autoTruncate: false } });
+
+  const embed = vi.fn(async () => ({ embeddings: [[1]] }));
+  await getOllamaEmbedding("News", {
+    ...options,
+    ollama: { embeddingEndpoint: "http://offline.example", embed },
+  });
+  expect(embed).toHaveBeenCalledWith(expect.objectContaining({ truncate: false }));
+});
+
 test("Ollama reports nanoseconds and input tokens without Gemini pricing", async () => {
   const ollama = {
     embeddingEndpoint: "http://test.local",
