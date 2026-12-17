@@ -78,7 +78,7 @@ Defaults to `AI_EMBEDDINGS_MODEL`.
 
 \{ `embeddingEndpoint?`: `string`; `embed`(`request`): `Promise`\<\{ `embeddings`: `number`[][]; `prompt_eval_count?`: `number`; `total_duration?`: `number`; \}\>; \}
 
-Custom Ollama client. Forward the complete request unchanged. Defaults to the local Ollama server.
+Custom Ollama client. Defaults to the local Ollama server.
 
 #### ollama.embeddingEndpoint?
 

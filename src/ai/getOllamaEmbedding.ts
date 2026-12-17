@@ -46,7 +46,7 @@ export default async function getOllamaEmbedding(
     model?: string;
     /** Read a local file of this type. */
     file?: { type: "text" | "image" | "audio"; videoMetadata?: never };
-    /** Custom Ollama client. Forward the complete request unchanged. Defaults to the local Ollama server. */
+    /** Custom Ollama client. Defaults to the local Ollama server. */
     ollama?: {
       /** Non-secret endpoint required for custom adapters outside the Ollama SDK. */
       embeddingEndpoint?: string;
