@@ -43,9 +43,26 @@ test("dispatch uses the same client and context window as the cache key", async 
   expect(first.embed).toHaveBeenCalledWith({
     model: "local",
     input: "News",
+    truncate: false,
     options: { num_ctx: 2048 },
   });
   expect(second.embed).not.toHaveBeenCalled();
+});
+
+test("Ollama rejects oversized inputs without caching a partial vector", async () => {
+  const error = "the input length exceeds the context length";
+  const fetch = vi.fn(async (_url: unknown, init?: RequestInit) => {
+    if (typeof init?.body !== "string") throw new Error("Expected JSON request body");
+    expect(JSON.parse(init.body)).toMatchObject({ truncate: false });
+    return Response.json({ error }, { status: 400 });
+  });
+  const ollama = new Ollama({ host: "http://offline.example", fetch });
+  for (let i = 0; i < 2; i++) {
+    await expect(getOllamaEmbedding("long input", { ollama, model: "local" })).rejects.toThrow(
+      error,
+    );
+  }
+  expect(fetch).toHaveBeenCalledTimes(2);
 });
 
 test("chooses Ollama even when the environment points to Gemini", async () => {
@@ -85,6 +102,15 @@ describe.skipIf(process.env.CI === "true" || !model || !hasOllama)("live Ollama 
     expect(result.embedding.length).toBeGreaterThan(0);
     expect(result.embedding.every(Number.isFinite)).toBe(true);
   });
+
+  test.skipIf(model !== "embeddinggemma-2:740m")(
+    "rejects text beyond the configured context window",
+    async () => {
+      await expect(
+        getOllamaEmbedding(" hearing".repeat(8500), { contextWindow: 8192, cache: false }),
+      ).rejects.toThrow(/context length/i);
+    },
+  );
 
   test.skipIf(model !== "embeddinggemma-2:740m")(
     "surfaces Ollama's MP3 decoding error with EmbeddingGemma 2",

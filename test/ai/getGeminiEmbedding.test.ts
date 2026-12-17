@@ -26,6 +26,15 @@ for (const vertex of [false, true]) {
       });
 
       test.skipIf(!vertex || model !== "gemini-embedding-2")(
+        "rejects oversized text instead of returning a partial vector",
+        async () => {
+          await expect(
+            getGeminiEmbedding(" hearing".repeat(10000), { vertex, cache: false }),
+          ).rejects.toThrow(/truncated|maximum number of tokens|token limit|sequence length/i);
+        },
+      );
+
+      test.skipIf(!vertex || model !== "gemini-embedding-2")(
         "embeds a public Cloud Storage image directly",
         async () => {
           const result = await getGeminiEmbedding(

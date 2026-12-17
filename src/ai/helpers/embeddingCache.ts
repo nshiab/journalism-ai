@@ -58,7 +58,7 @@ export async function requestEmbedding(
       vertexAccount,
     };
     cacheFile = initCache(key, "getEmbedding-v3").cacheFile;
-    if (!file?.uri && !existsSync(cacheFile)) {
+    if (identity.backend === "gemini-api" && !existsSync(cacheFile)) {
       // The previous format contains only the vector. Never write to that namespace.
       const previous = initCache(key, "getEmbedding-v2").cacheFile;
       if (existsSync(previous)) {
