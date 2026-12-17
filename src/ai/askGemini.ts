@@ -19,6 +19,7 @@ import {
 import estimateGeminiCost from "./helpers/estimateGeminiCost.ts";
 import { processResponse } from "./helpers/processResponse.ts";
 import readVertexCredentials from "./helpers/readVertexCredentials.ts";
+import scheduledGeminiHttpOptions from "./helpers/scheduledGeminiHttpOptions.ts";
 
 /** A file entry passed to {@link askGemini} via the `files` option.
  * @inline
@@ -470,14 +471,9 @@ export default async function askGemini(
     send: async () => {
       const scheduleRequest = options.scheduleRequest;
       if (scheduleRequest) {
-        const httpOptions = request.config?.httpOptions;
-        const fetch = httpOptions?.fetch ?? ((input, init) => globalThis.fetch(input, init));
         request.config = {
           ...request.config,
-          httpOptions: {
-            ...httpOptions,
-            fetch: (input, init) => scheduleRequest(() => fetch(input, init)),
-          },
+          httpOptions: scheduledGeminiHttpOptions(scheduleRequest, request.config?.httpOptions),
         };
       }
       const { result, durationMs } = await dispatchRequest(options.beforeRequest, () =>

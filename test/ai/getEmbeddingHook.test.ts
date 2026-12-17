@@ -83,3 +83,35 @@ for (const backend of backends) {
     expect(dispatch).toHaveBeenCalledTimes(1);
   });
 }
+
+for (const vertex of [false, true]) {
+  test(`Gemini embeddings schedule HTTP sends and bypass both hooks on cache hits (vertex=${vertex})`, async () => {
+    const events: string[] = [];
+    vi.stubGlobal("fetch", async () => {
+      events.push("fetch");
+      return Response.json(
+        vertex
+          ? { predictions: [{ embeddings: { values: [1, 2] } }] }
+          : { embeddings: [{ values: [1, 2] }] },
+      );
+    });
+    const text = crypto.randomUUID();
+    const options = {
+      apiKey: "fake-key",
+      model: "hook-test",
+      vertex,
+      beforeRequest: () => {
+        events.push("before");
+      },
+      scheduleRequest: (send: () => Promise<Response>) => {
+        events.push("schedule");
+        return send();
+      },
+    };
+
+    const first = await getGeminiEmbedding(text, options);
+    expect(first.embedding).toEqual([1, 2]);
+    expect(await getGeminiEmbedding(text, options)).toEqual({ ...first, ...cacheHit });
+    expect(events).toEqual(["before", "schedule", "fetch"]);
+  });
+}

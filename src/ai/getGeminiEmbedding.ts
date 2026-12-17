@@ -4,6 +4,7 @@ import { getEmbeddingIdentity } from "./getEmbeddingIdentity.ts";
 import { requestEmbedding } from "./helpers/embeddingCache.ts";
 import estimateGeminiEmbeddingCost from "./helpers/estimateGeminiEmbeddingCost.ts";
 import readVertexCredentials from "./helpers/readVertexCredentials.ts";
+import scheduledGeminiHttpOptions from "./helpers/scheduledGeminiHttpOptions.ts";
 
 /**
  * Gets one embedding for text or a file with the Gemini Developer API or
@@ -107,6 +108,12 @@ export default async function getGeminiEmbedding(
     cache?: boolean;
     /** Awaited before each uncached request. Throwing prevents dispatch. */
     beforeRequest?: () => Promise<void> | void;
+    /**
+     * Schedules each model HTTP attempt after request preparation and authentication.
+     * Call the supplied function to send the request and return its response.
+     * Cache hits bypass the scheduler. The SDK's HTTP timeout includes time waiting to send.
+     */
+    scheduleRequest?: (send: () => Promise<Response>) => Promise<Response>;
   } = {},
 ): Promise<{
   embedding: number[];
@@ -127,7 +134,7 @@ export default async function getGeminiEmbedding(
     throw new Error("Vertex AI credentials require a project and location.");
   }
   const apiKey = options.apiKey ?? (project && location ? undefined : process.env.AI_KEY);
-  const { beforeRequest } = options;
+  const { beforeRequest, scheduleRequest } = options;
   const credentials =
     options.credentials === undefined
       ? undefined
@@ -179,7 +186,10 @@ export default async function getGeminiEmbedding(
         client.models.embedContent({
           model,
           contents,
-          ...(vertex && { config: { autoTruncate: false } }),
+          config: {
+            ...(vertex && { autoTruncate: false }),
+            ...(scheduleRequest && { httpOptions: scheduledGeminiHttpOptions(scheduleRequest) }),
+          },
         }),
       );
       const embedding = response.embeddings?.[0];
