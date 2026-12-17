@@ -18,6 +18,7 @@ export default function estimateGeminiCost(
   ];
 
   const pricing = [
+    { model: "gemini-transcribe-1", input: 1.25, output: 7.5 },
     { model: "gemini-4-carbon", input: 4.0, output: 20.0 },
     { model: "gemini-4-carbon-cyber-permissive", input: 4.0, output: 20.0 },
     { model: "gemini-4-neon", input: 3.0, output: 15.0 },

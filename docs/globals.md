@@ -12,3 +12,5 @@
 - [getEmbeddingIdentity](functions/getEmbeddingIdentity.md)
 - [getGeminiEmbedding](functions/getGeminiEmbedding.md)
 - [getOllamaEmbedding](functions/getOllamaEmbedding.md)
+- [transcribeGemini](functions/transcribeGemini.md)
+- [transcribeOllama](functions/transcribeOllama.md)

@@ -1,0 +1,207 @@
+import { existsSync, readdirSync, truncateSync, writeFileSync } from "node:fs";
+import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
+import { transcribeGemini } from "../../src/index.ts";
+
+const recording = "interview.WAV";
+const model = "gemini-transcribe-1";
+const options = { model, apiKey: "test-key" };
+
+// Shortened from a synthetic French interview recorded with Vertex AI.
+const parts = [
+  {
+    text: "Bonjour,",
+    audioTranscription: {
+      text: "Bonjour,",
+      words: [{ word: "Bonjour,", startOffset: "0.120s", endOffset: "0.840s" }],
+      languageCode: "fr",
+    },
+  },
+  {
+    text: "nous sommes à Montréal",
+    audioTranscription: {
+      text: "nous sommes à Montréal",
+      words: [
+        { word: "nous", startOffset: "0.840s", endOffset: "1.040s" },
+        { word: "sommes", startOffset: "1.040s", endOffset: "1.320s" },
+        { word: "à", startOffset: "1.320s", endOffset: "1.440s" },
+        { word: "Montréal", startOffset: "1.440s", endOffset: "2s" },
+      ],
+      languageCode: "fr",
+    },
+  },
+];
+const response = {
+  candidates: [{ content: { role: "model", parts }, finishReason: "STOP" }],
+  usageMetadata: {
+    promptTokenCount: 933,
+    candidatesTokenCount: 119,
+    totalTokenCount: 1052,
+    promptTokensDetails: [
+      { modality: "TEXT", tokenCount: 60 },
+      { modality: "AUDIO", tokenCount: 873 },
+    ],
+  },
+};
+const fetch = vi.fn(async (_url: string, _init: RequestInit) => Response.json(response));
+
+beforeEach(() => {
+  writeFileSync(recording, "hello");
+  vi.stubGlobal("fetch", fetch.mockReset());
+  vi.stubEnv("AI_TRANSCRIPTION_MODEL", model);
+  vi.stubEnv("AI_KEY", "test-key");
+  vi.stubEnv("AI_PROJECT", undefined);
+  vi.stubEnv("AI_LOCATION", undefined);
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
+
+test("requests verbatim words, combines all parts once and preserves metadata on cache hits", async () => {
+  const beforeRequest = vi.fn();
+  const result = await transcribeGemini(recording, { beforeRequest });
+  expect(result.durationMs).toBeGreaterThanOrEqual(0);
+  expect(result.estimatedCost).toBeCloseTo(0.00198375, 10);
+  expect(result).toEqual({
+    text: "Bonjour, nous sommes à Montréal",
+    words: [
+      { text: "Bonjour,", start: 0.12, end: 0.84 },
+      { text: "nous", start: 0.84, end: 1.04 },
+      { text: "sommes", start: 1.04, end: 1.32 },
+      { text: "à", start: 1.32, end: 1.44 },
+      { text: "Montréal", start: 1.44, end: 2 },
+    ],
+    model,
+    fromCache: false,
+    durationMs: result.durationMs,
+    promptTokenCount: 933,
+    outputTokenCount: 119,
+    totalTokens: 1052,
+    estimatedCost: result.estimatedCost,
+  });
+  const [url, init] = fetch.mock.calls[0];
+  expect(url).toContain("/v1beta/models/gemini-transcribe-1:generateContent");
+  if (typeof init.body !== "string") throw new Error("Expected JSON body");
+  expect(JSON.parse(init.body)).toEqual({
+    contents: [
+      {
+        role: "user",
+        parts: [
+          { inlineData: { mimeType: "audio/wav", data: Buffer.from("hello").toString("base64") } },
+        ],
+      },
+    ],
+    generationConfig: { audioTranscriptionConfig: { mode: "VERBATIM", wordTimestamp: true } },
+  });
+  writeFileSync("copy.wav", "hello");
+  expect(await transcribeGemini("copy.wav", { beforeRequest })).toEqual({
+    ...result,
+    fromCache: true,
+  });
+  expect(beforeRequest).toHaveBeenCalledTimes(1);
+  expect(fetch).toHaveBeenCalledTimes(1);
+  await transcribeGemini(recording, { cache: false, beforeRequest });
+  expect(beforeRequest).toHaveBeenCalledTimes(2);
+  await transcribeGemini(recording, { ...options, vertex: true });
+  await transcribeGemini(recording, { ...options, model: "different" });
+  writeFileSync("interview.mp3", "hello");
+  await transcribeGemini("interview.mp3");
+  writeFileSync(recording, "changed");
+  await transcribeGemini(recording);
+  expect(fetch).toHaveBeenCalledTimes(6);
+});
+
+test("sends a Vertex Cloud Storage reference, and uses null for missing token counts and cost", async () => {
+  const uri = "gs://archive/test.mp3";
+  const settings = { ...options, vertex: true };
+  fetch.mockResolvedValueOnce(Response.json({ candidates: response.candidates }));
+  const result = await transcribeGemini(uri, settings);
+  expect(result).toMatchObject({
+    promptTokenCount: null,
+    outputTokenCount: null,
+    totalTokens: null,
+    estimatedCost: null,
+  });
+  const [url, init] = fetch.mock.calls[0];
+  expect(url).toContain("/v1/publishers/google/models/gemini-transcribe-1:generateContent");
+  if (typeof init.body !== "string") throw new Error("Expected JSON body");
+  expect(JSON.parse(init.body)).toMatchObject({
+    contents: [{ parts: [{ fileData: { mimeType: "audio/mpeg", fileUri: uri } }] }],
+  });
+  expect((await transcribeGemini(uri, settings)).fromCache).toBe(true);
+  expect((await transcribeGemini("gs://archive/different.mp3", settings)).fromCache).toBe(false);
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+test("rejects unsupported recordings or credentials before pacing and dispatch", async () => {
+  const beforeRequest = vi.fn();
+  const settings = { ...options, beforeRequest };
+  await expect(transcribeGemini("video.mp4", settings)).rejects.toThrow(/Extract the audio/);
+  await expect(transcribeGemini("gs://archive/file.wav", settings)).rejects.toThrow(
+    /require Vertex/,
+  );
+  await expect(
+    transcribeGemini(recording, { ...settings, credentials: "keys.json" }),
+  ).rejects.toThrow(/cannot be combined/);
+  await expect(
+    transcribeGemini(recording, { credentials: "keys.json", beforeRequest }),
+  ).rejects.toThrow(/project and location/);
+  truncateSync(recording, 75_000_001);
+  await expect(transcribeGemini(recording, settings)).rejects.toThrow(/too large/);
+  truncateSync(recording, 256 * 1024 * 1024 + 1);
+  await expect(transcribeGemini(recording, { ...settings, vertex: true })).rejects.toThrow(
+    /too large/,
+  );
+  expect(beforeRequest).not.toHaveBeenCalled();
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+test("prevents dispatch when the request hook rejects and skips all disk caching when disabled", async () => {
+  await expect(
+    transcribeGemini(recording, {
+      cache: false,
+      beforeRequest: async () => {
+        throw new Error("paused");
+      },
+    }),
+  ).rejects.toThrow("paused");
+  expect(fetch).not.toHaveBeenCalled();
+  const files = () => (existsSync(".journalism-cache") ? readdirSync(".journalism-cache") : []);
+  const before = files();
+  await transcribeGemini(recording, { cache: false, model: "uncached" });
+  expect(files()).toEqual(before);
+});
+
+test("never caches truncated, blocked, empty or partially timed transcripts", async () => {
+  writeFileSync("bad.wav", "bad response");
+  const audio = parts[0].audioTranscription;
+  for (const candidate of [
+    { finishReason: "MAX_TOKENS", content: { parts } },
+    { finishReason: "SAFETY" },
+    { finishReason: "STOP" },
+    { content: { parts } },
+    { finishReason: "STOP", content: { parts: [{ text: "" }] } },
+    {
+      finishReason: "STOP",
+      content: { parts: [...parts, { audioTranscription: { ...audio, finished: false } }] },
+    },
+    {
+      finishReason: "STOP",
+      content: {
+        parts: [
+          ...parts,
+          {
+            audioTranscription: {
+              ...audio,
+              words: [{ word: "oops", startOffset: "2s", endOffset: "1s" }],
+            },
+          },
+        ],
+      },
+    },
+  ]) {
+    fetch.mockResolvedValueOnce(Response.json({ candidates: [candidate] }));
+    await expect(transcribeGemini("bad.wav", options)).rejects.toThrow(/incomplete/i);
+  }
+  expect((await transcribeGemini("bad.wav", options)).fromCache).toBe(false);
+});
