@@ -171,7 +171,13 @@ export default async function transcribeGemini(
       diarization,
     },
   };
-  const identity = { ...backend, account: credentials?.client_email, mimeType, config };
+  const identity = {
+    ...backend,
+    endpoint: vertex ? process.env.GOOGLE_VERTEX_BASE_URL : process.env.GOOGLE_GEMINI_BASE_URL,
+    account: credentials?.client_email,
+    mimeType,
+    config,
+  };
 
   return requestTranscription(audio, identity, cache, resultSchema, async () => {
     if (!apiKey && !(project && location)) {
@@ -208,9 +214,15 @@ export default async function transcribeGemini(
         "Invalid or incomplete Gemini transcription. Expected speech with word timestamps.",
       );
     const usage = result.usageMetadata;
-    const audioTokens = usage?.promptTokensDetails?.find(
-      ({ modality }) => modality === "AUDIO",
-    )?.tokenCount;
+    const details = usage?.promptTokensDetails;
+    const audioTokens = z
+      .int()
+      .nonnegative()
+      .safeParse(
+        Array.isArray(details)
+          ? details.find((detail) => detail?.modality === "AUDIO")?.tokenCount
+          : undefined,
+      );
     const outputTokenCount = usage?.candidatesTokenCount ?? null;
     return {
       text: parts.data.map(({ audioTranscription }) => audioTranscription.text).join(" "),
@@ -231,8 +243,8 @@ export default async function transcribeGemini(
       promptTokenCount: usage?.promptTokenCount ?? null,
       outputTokenCount,
       estimatedCost:
-        model === "gemini-transcribe-1" && audioTokens !== undefined && outputTokenCount !== null
-          ? estimateGeminiCost(model, audioTokens, outputTokenCount, 0, true)
+        model === "gemini-transcribe-1" && audioTokens.success && outputTokenCount !== null
+          ? estimateGeminiCost(model, audioTokens.data, outputTokenCount, 0, true)
           : null,
       totalTokens: usage?.totalTokenCount ?? null,
     };

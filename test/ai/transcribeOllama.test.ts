@@ -83,6 +83,17 @@ test("keeps hosts, models and contents separate and runs the hook only on dispat
   }
 });
 
+test("rejects empty query and fragment delimiters before dispatch", async () => {
+  const beforeRequest = vi.fn();
+  for (const host of ["https://example.test/proxy?", "https://example.test/proxy#"]) {
+    await expect(transcribeOllama(recording, { ollama: { host }, beforeRequest })).rejects.toThrow(
+      /query or a fragment/,
+    );
+  }
+  expect(beforeRequest).not.toHaveBeenCalled();
+  expect(fetch).not.toHaveBeenCalled();
+});
+
 test("fails before dispatch on unsupported sources, empty audio, missing model or a rejected hook", async () => {
   const beforeRequest = vi.fn();
   for (const path of ["gs://archive/test.wav", "music.mp3", "movie.mp4"]) {

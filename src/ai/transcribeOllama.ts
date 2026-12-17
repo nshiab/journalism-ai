@@ -97,8 +97,8 @@ export default async function transcribeOllama(
   const host = new URL(ollama === undefined ? getOllamaEndpoint() : ollama.host);
   if (
     !["http:", "https:"].includes(host.protocol) ||
-    host.search ||
-    host.hash ||
+    host.href.includes("?") ||
+    host.href.includes("#") ||
     host.username ||
     host.password
   ) {

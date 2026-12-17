@@ -185,6 +185,22 @@ test("passes through explicit null and empty speaker labels", async () => {
   expect(result.words.map(({ speaker }) => speaker)).toEqual([null, "", "", "", ""]);
 });
 
+test.each([
+  { vertex: false, variable: "GOOGLE_GEMINI_BASE_URL" },
+  { vertex: true, variable: "GOOGLE_VERTEX_BASE_URL" },
+])("separates cached transcripts by $variable", async ({ vertex, variable }) => {
+  const settings = { ...options, vertex };
+  vi.stubEnv(variable, "https://first.test");
+  await transcribeGemini(recording, settings);
+  vi.stubEnv(variable, "https://second.test");
+  expect((await transcribeGemini(recording, settings)).fromCache).toBe(false);
+  expect((await transcribeGemini(recording, settings)).fromCache).toBe(true);
+  expect(fetch.mock.calls.map(([url]) => new URL(url).origin)).toEqual([
+    "https://first.test",
+    "https://second.test",
+  ]);
+});
+
 test("sends a Vertex Cloud Storage reference, and uses null for missing token counts and cost", async () => {
   const uri = "gs://archive/test.mp3";
   const settings = { ...options, vertex: true };
@@ -289,4 +305,20 @@ test("never caches truncated, blocked, empty or partially timed transcripts", as
     await expect(transcribeGemini("bad.wav", options)).rejects.toThrow(/incomplete/i);
   }
   expect((await transcribeGemini("bad.wav", options)).fromCache).toBe(false);
+});
+
+test("returns no cost estimate when the audio token count is missing or invalid", async () => {
+  for (const tokenCount of [undefined, null, "873", -1, 1.5]) {
+    fetch.mockResolvedValueOnce(
+      Response.json({
+        ...response,
+        usageMetadata: {
+          ...response.usageMetadata,
+          promptTokensDetails: [{ modality: "AUDIO", tokenCount }],
+        },
+      }),
+    );
+    const result = await transcribeGemini(recording, { ...options, cache: false });
+    expect(result.estimatedCost).toBeNull();
+  }
 });
