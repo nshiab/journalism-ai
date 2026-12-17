@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
+import { basename } from "node:path";
 import { z } from "zod";
 import type { getEmbeddingIdentity } from "../getEmbeddingIdentity.ts";
 import { executeAIRequest, initCache } from "./cache.ts";
@@ -36,10 +37,6 @@ export async function requestEmbedding(
     options.file === undefined
       ? undefined
       : await readEmbeddingFile(input, options.file, identity.backend);
-  if (options.verbose) {
-    console.log(`\n${file ? "File" : "Text"} for ${identity.model}:`);
-    console.log(input.length > 50 ? `${input.slice(0, 50)}...` : input);
-  }
   let cacheFile: string | undefined;
   let legacy = false;
   if (options.cache !== false) {
@@ -97,9 +94,22 @@ export async function requestEmbedding(
     },
   });
   if (options.verbose) {
-    if (result.fromCache) console.log("Returning cached embedding.");
-    else if (result.durationMs !== null)
-      console.log("Execution time:", formatDuration(result.durationMs));
+    const preview = file ? basename(file.uri?.split(/[?#]/, 1)[0] ?? input) : input;
+    console.log("Embedding", {
+      provider: identity.provider,
+      backend: identity.backend,
+      model: result.model,
+      inputType: file?.type ?? "text",
+      preview: preview.length > 50 ? `${preview.slice(0, 50)}...` : preview,
+      dimensions: result.embedding.length,
+      cache: result.fromCache ? "hit" : cacheFile ? "miss" : "disabled",
+      [result.fromCache ? "originalRequest" : "request"]: {
+        duration: result.durationMs === null ? null : formatDuration(result.durationMs),
+        promptTokenCount: result.promptTokenCount,
+        totalTokens: result.totalTokens,
+        ...(identity.provider === "gemini" && { estimatedCostUSD: result.estimatedCost ?? null }),
+      },
+    });
   }
   return result;
 }

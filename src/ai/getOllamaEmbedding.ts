@@ -20,11 +20,11 @@ import { requestEmbedding } from "./helpers/embeddingCache.ts";
  *
  * @example
  * ```ts
- * const result = await getOllamaEmbedding("Local reporting matters.", {
+ * await getOllamaEmbedding("Local reporting matters.", {
+ *   verbose: true,
  *   model: "nomic-embed-text",
  *   contextWindow: 8192,
  * });
- * console.log(result.embedding, result.totalTokens);
  * ```
  * @example
  * ```ts
@@ -60,7 +60,11 @@ export default async function getOllamaEmbedding(
     contextWindow?: number;
     /** Cache results locally. Defaults to true. */
     cache?: boolean;
-    /** Log input and timing information. */
+    /**
+     * Log the provider, model, input type, a short text or filename preview,
+     * vector dimensions, cache status, duration and token counts.
+     * Cache hits label the original request's measurements. Defaults to false.
+     */
     verbose?: boolean;
     /** Awaited before each uncached request. Throwing prevents dispatch. */
     beforeRequest?: () => Promise<void> | void;

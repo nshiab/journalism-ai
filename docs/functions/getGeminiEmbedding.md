@@ -104,7 +104,9 @@ Vertex AI project. Defaults to `AI_PROJECT`.
 
 `boolean`
 
-Log input and timing information.
+Log the provider, model, input type, a short text or filename preview,
+vector dimensions, cache status, duration, token counts and estimated USD cost.
+Cache hits label the original request's measurements. Defaults to false.
 
 #### vertex?
 
@@ -121,10 +123,10 @@ The vector, model, cache status, timing, token counts and estimated USD cost.
 ## Examples
 
 ```ts
-const result = await getGeminiEmbedding("Local reporting matters.", {
+await getGeminiEmbedding("Local reporting matters.", {
+  verbose: true,
   model: "gemini-embedding-2",
 });
-console.log(result.embedding, result.estimatedCost);
 ```
 
 ```ts

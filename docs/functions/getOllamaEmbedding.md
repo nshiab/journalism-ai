@@ -94,7 +94,9 @@ Non-secret endpoint required for custom adapters outside the Ollama SDK.
 
 `boolean`
 
-Log input and timing information.
+Log the provider, model, input type, a short text or filename preview,
+vector dimensions, cache status, duration and token counts.
+Cache hits label the original request's measurements. Defaults to false.
 
 ## Returns
 
@@ -105,11 +107,11 @@ The vector, model, cache status, token counts and duration in milliseconds.
 ## Examples
 
 ```ts
-const result = await getOllamaEmbedding("Local reporting matters.", {
+await getOllamaEmbedding("Local reporting matters.", {
+  verbose: true,
   model: "nomic-embed-text",
   contextWindow: 8192,
 });
-console.log(result.embedding, result.totalTokens);
 ```
 
 ```ts

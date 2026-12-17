@@ -38,10 +38,10 @@ import readVertexCredentials from "./helpers/readVertexCredentials.ts";
  *
  * @example
  * ```ts
- * const result = await getGeminiEmbedding("Local reporting matters.", {
+ * await getGeminiEmbedding("Local reporting matters.", {
+ *   verbose: true,
  *   model: "gemini-embedding-2",
  * });
- * console.log(result.embedding, result.estimatedCost);
  * ```
  * @example
  * ```ts
@@ -100,7 +100,11 @@ export default async function getGeminiEmbedding(
         };
     /** Cache results locally. Defaults to true. */
     cache?: boolean;
-    /** Log input and timing information. */
+    /**
+     * Log the provider, model, input type, a short text or filename preview,
+     * vector dimensions, cache status, duration, token counts and estimated USD cost.
+     * Cache hits label the original request's measurements. Defaults to false.
+     */
     verbose?: boolean;
     /** Awaited before each uncached request. Throwing prevents dispatch. */
     beforeRequest?: () => Promise<void> | void;
