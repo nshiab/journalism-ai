@@ -27,8 +27,7 @@ const responseSchema = z.object({
 /**
  * Transcribes a local WAV recording with Ollama's `/v1/audio/transcriptions`
  * endpoint. Choose an audio-capable model. Ollama accepts WAV up to 512 MiB,
- * two hours and 384 kHz. To convert other recordings to WAV, you can run
- * `ffmpeg -i interview.mp4 -vn -ac 1 -ar 16000 interview.wav`.
+ * two hours and 384 kHz.
  *
  * Pass `ollama: { host, headers }` for a custom server. The Ollama SDK lacks
  * this endpoint, so the function sends the request directly.

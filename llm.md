@@ -1030,22 +1030,18 @@ console.log(photo.embedding);
 
 > **transcribeGemini**(`recording`, `options?`): `Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `durationMs`: `number`; `estimatedCost`: `number` \| `null`; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number` \| `null`; `promptTokenCount`: `number` \| `null`; `text`: `string`; `totalTokens`: `number` \| `null`; `words`: `object`[]; \}\>
 
-Defined in: [transcribeGemini.ts:111](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/transcribeGemini.ts#L111)
+Defined in: [transcribeGemini.ts:103](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/transcribeGemini.ts#L103)
 
-Transcribes audio verbatim with Gemini Transcribe. Use a WAV, MP3, M4A,
-FLAC, AAC or OGG recording. To extract audio from video, you can run
-`ffmpeg -i interview.mp4 -vn -ac 1 -ar 16000 interview.wav`.
+Transcribes a WAV, MP3, M4A, FLAC, AAC or OGG recording with Gemini.
+Set `AI_TRANSCRIPTION_MODEL` or pass `model` to select a model that supports
+verbatim transcription with word timestamps.
 
-Set `AI_KEY` for the Gemini Developer API or `AI_PROJECT` and
-`AI_LOCATION` for Vertex AI. Gemini Transcribe 1 uses the `us` or `eu`
-multi-region on Vertex AI. Set `vertex: false` to use the Developer API
-when a project and location are configured.
+Set `AI_KEY` for the Gemini Developer API or `AI_PROJECT` and `AI_LOCATION`
+for Vertex AI. Set `vertex: false` to use the Developer API when a project
+and location are configured.
 
-Local files are sent inline. This function caps files at 256 MiB on Vertex AI
-and 75 MB on the Developer API to allow for base64 encoding. For recordings
-longer than 15 minutes, use a Cloud Storage URI on Vertex AI or split
-the audio. Gemini Transcribe 1 supports up to eight hours, but large
-synchronous requests can time out.
+This function sends local files inline and limits them to 256 MiB on
+Vertex AI and 75 MB on the Developer API.
 
 Empty transcripts, incomplete responses and missing word timings throw.
 Each word has `text`, `start` and `end` in seconds from the start of
@@ -1131,17 +1127,13 @@ milliseconds, token counts and estimated USD cost when available.
 #### Examples
 
 ```ts
-const result = await transcribeGemini("./interview.mp3", {
-  model: "gemini-transcribe-1",
-});
+const result = await transcribeGemini("./interview.mp3");
 console.log(result.text, result.words);
 ```
 
 ```ts
 const result = await transcribeGemini("gs://investigation/interview.wav", {
-  model: "gemini-transcribe-1",
   vertex: true,
-  location: "us",
 });
 console.log(result.text);
 ```
@@ -1152,12 +1144,11 @@ console.log(result.text);
 
 > **transcribeOllama**(`recording`, `options?`): `Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `durationMs`: `number`; `durationSeconds`: `number`; `fromCache`: `boolean`; `model`: `string`; `segments`: `object`[]; `text`: `string`; \}\>
 
-Defined in: [transcribeOllama.ts:62](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/transcribeOllama.ts#L62)
+Defined in: [transcribeOllama.ts:61](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/transcribeOllama.ts#L61)
 
 Transcribes a local WAV recording with Ollama's `/v1/audio/transcriptions`
 endpoint. Choose an audio-capable model. Ollama accepts WAV up to 512 MiB,
-two hours and 384 kHz. To convert other recordings to WAV, you can run
-`ffmpeg -i interview.mp4 -vn -ac 1 -ar 16000 interview.wav`.
+two hours and 384 kHz.
 
 Pass `ollama: { host, headers }` for a custom server. The Ollama SDK lacks
 this endpoint, so the function sends the request directly.
