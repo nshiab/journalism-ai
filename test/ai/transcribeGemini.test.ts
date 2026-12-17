@@ -153,11 +153,36 @@ test("maps speaker labels to each word and caches labeled and plain transcripts 
   expect(fetch).toHaveBeenCalledTimes(2);
 });
 
-test("rejects and never caches missing speaker labels when requested", async () => {
+test("preserves supplied speaker labels and omits missing ones on fresh and cached words", async () => {
   const settings = { ...options, diarization: true };
-  await expect(transcribeGemini(recording, settings)).rejects.toThrow(/speaker/i);
-  await expect(transcribeGemini(recording, settings)).rejects.toThrow(/speaker/i);
-  expect(fetch).toHaveBeenCalledTimes(2);
+  const labeled = {
+    audioTranscription: { ...parts[0].audioTranscription, speakerLabel: "spk:0" },
+  };
+  fetch.mockResolvedValueOnce(
+    Response.json({
+      candidates: [{ finishReason: "STOP", content: { parts: [labeled, parts[1]] } }],
+    }),
+  );
+  const result = await transcribeGemini(recording, settings);
+  expect(result.text).toBe("Bonjour, nous sommes à Montréal");
+  expect(result.words[0].speaker).toBe("spk:0");
+  for (const word of result.words.slice(1)) expect(word).not.toHaveProperty("speaker");
+  const cached = await transcribeGemini(recording, settings);
+  expect(cached).toStrictEqual({ ...result, ...cacheHit });
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+test("passes through explicit null and empty speaker labels", async () => {
+  const labeled = parts.map(({ audioTranscription }, index) => ({
+    audioTranscription: { ...audioTranscription, speakerLabel: index === 0 ? null : "" },
+  }));
+  fetch.mockResolvedValueOnce(
+    Response.json({
+      candidates: [{ finishReason: "STOP", content: { parts: labeled } }],
+    }),
+  );
+  const result = await transcribeGemini(recording, { ...options, diarization: true, cache: false });
+  expect(result.words.map(({ speaker }) => speaker)).toEqual([null, "", "", "", ""]);
 });
 
 test("sends a Vertex Cloud Storage reference, and uses null for missing token counts and cost", async () => {

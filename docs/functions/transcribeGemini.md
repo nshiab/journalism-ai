@@ -8,7 +8,7 @@
 
 > **transcribeGemini**(`recording`, `options?`): `Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `durationMs`: `number`; `estimatedCost`: `number` \| `null`; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number` \| `null`; `promptTokenCount`: `number` \| `null`; `text`: `string`; `totalTokens`: `number` \| `null`; `words`: `object`[]; \}\>
 
-Defined in: [transcribeGemini.ts:121](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/transcribeGemini.ts#L121)
+Defined in: [transcribeGemini.ts:122](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/transcribeGemini.ts#L122)
 
 Transcribes a WAV, MP3, M4A, FLAC, AAC or OGG recording with Gemini.
 Set `AI_TRANSCRIPTION_MODEL` or pass `model` to select a model that supports
@@ -26,11 +26,12 @@ Each word has `text`, `start` and `end` in seconds from the start of
 the recording. Check quotes, names and figures against the audio. Even a
 complete response can omit speech.
 
-Set `diarization: true` to add a `speaker` label such as `"spk:0"` to each
-word. Labels distinguish voices within one recording. Speaker diarization
-works best for audio under 15 minutes. Longer recordings can lose speech
-or return inaccurate timestamps without an error. If Gemini omits a
-requested speaker label, the function throws.
+Set `diarization: true` to request speaker labels such as `"spk:0"`.
+Each word includes the segment's label as `speaker` if Gemini supplies it.
+If Gemini omits the label, the word has no `speaker` field.
+Labels distinguish voices within one recording. Diarization works best
+for audio under 15 minutes. On longer recordings, Gemini may omit speech
+or return inaccurate timestamps without reporting an error.
 
 Transcripts are cached in `.journalism-cache` by local file content or
 Cloud Storage URI. Replacing a remote object at the same URI can return an
@@ -79,7 +80,7 @@ Path to a service account JSON file or an object with `email` and `privateKey`. 
 
 `boolean`
 
-Add a speaker label to each word. Defaults to `false`.
+Request speaker labels for the timed words. Defaults to `false`.
 
 #### location?
 
