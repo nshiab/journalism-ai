@@ -48,10 +48,10 @@ const responseSchema = z.object({
  *
  * @example
  * ```ts
- * const result = await transcribeOllama("./interview.wav", {
+ * await transcribeOllama("./interview.wav", {
  *   model: "gemma4:12b-mlx",
+ *   verbose: true,
  * });
- * console.log(result.text, result.segments);
  * ```
  * @param recording Local WAV file path.
  * @param options Model, server and request settings.
@@ -73,6 +73,8 @@ export default async function transcribeOllama(
     };
     /** Cache results locally. Defaults to true. */
     cache?: boolean;
+    /** Log the returned object, including the transcript and timings. Defaults to false. */
+    verbose?: boolean;
     /** Awaited before each uncached request. Throwing prevents dispatch. */
     beforeRequest?: () => Promise<void> | void;
   } = {},
@@ -87,7 +89,7 @@ export default async function transcribeOllama(
   durationMs: number;
 }> {
   const model = transcriptionModel(options.model);
-  const { beforeRequest, cache, ollama } = options;
+  const { beforeRequest, verbose, cache, ollama } = options;
   if (recording.startsWith("gs://") || extname(recording).toLowerCase() !== ".wav") {
     throw new Error(
       "Ollama transcription requires a local WAV file. Extract or convert the audio first.",
@@ -118,7 +120,7 @@ export default async function transcribeOllama(
     format: "verbose_json",
   };
 
-  return requestTranscription(audio, identity, cache, resultSchema, async () => {
+  const transcript = await requestTranscription(audio, identity, cache, resultSchema, async () => {
     const body = new FormData();
     body.set("model", model);
     body.set("response_format", identity.format);
@@ -144,4 +146,6 @@ export default async function transcribeOllama(
       fromCache: false,
     };
   });
+  if (verbose) console.log(transcript);
+  return transcript;
 }

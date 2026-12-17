@@ -8,7 +8,7 @@
 
 > **transcribeGemini**(`recording`, `options?`): `Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `durationMs`: `number`; `estimatedCost`: `number` \| `null`; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number` \| `null`; `promptTokenCount`: `number` \| `null`; `text`: `string`; `totalTokens`: `number` \| `null`; `words`: `object`[]; \}\>
 
-Defined in: [transcribeGemini.ts:114](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/transcribeGemini.ts#L114)
+Defined in: [transcribeGemini.ts:111](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/transcribeGemini.ts#L111)
 
 Transcribes audio verbatim with Gemini Transcribe. Use a WAV, MP3, M4A,
 FLAC, AAC or OGG recording. To extract audio from video, you can run
@@ -93,6 +93,12 @@ Defaults to `AI_TRANSCRIPTION_MODEL`.
 
 Vertex AI project. Defaults to `AI_PROJECT`.
 
+#### verbose?
+
+`boolean`
+
+Log the returned object, including the transcript and timings. Defaults to false.
+
 #### vertex?
 
 `boolean`
@@ -109,14 +115,11 @@ milliseconds, token counts and estimated USD cost when available.
 ## Examples
 
 ```ts
-const result = await transcribeGemini("./interview.mp3", {
+await transcribeGemini("./interview.mp3", {
   model: "gemini-transcribe-1",
+  verbose: true,
 });
-console.log(result.text, result.words);
 ```
-`durationMs` measures the original model request. On a cache hit,
-`cacheDurationMs` measures reading and validating the saved transcript.
-Fresh requests return `null` for `cacheDurationMs`.
 
 ```ts
 const result = await transcribeGemini("gs://investigation/interview.wav", {

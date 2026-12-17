@@ -23,6 +23,7 @@ beforeEach(() => {
   vi.stubEnv("AI_TRANSCRIPTION_MODEL", model);
 });
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
@@ -146,5 +147,19 @@ test("discarding a corrupt cache entry allows the caller to retry", async () => 
     "Invalid cached transcription.",
   );
   expect((await transcribeOllama(recording, options)).fromCache).toBe(false);
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+test("verbose logs only the returned transcript, including on a cache hit", async () => {
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
+  const settings = { model: "verbose-test" };
+  const first = await transcribeOllama(recording, settings);
+  expect(log).not.toHaveBeenCalled();
+  const cached = await transcribeOllama(recording, { ...settings, verbose: true });
+  expect(cached).toEqual({ ...first, ...cacheHit });
+  const fresh = await transcribeOllama(recording, { ...settings, verbose: true, cache: false });
+  expect(fresh.fromCache).toBe(false);
+  await transcribeOllama(recording, { ...settings, verbose: false });
+  expect(log.mock.calls).toEqual([[cached], [fresh]]);
   expect(fetch).toHaveBeenCalledTimes(2);
 });

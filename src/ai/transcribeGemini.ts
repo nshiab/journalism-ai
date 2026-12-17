@@ -87,14 +87,11 @@ const resultSchema = transcription.extend({
  *
  * @example
  * ```ts
- * const result = await transcribeGemini("./interview.mp3", {
+ * await transcribeGemini("./interview.mp3", {
  *   model: "gemini-transcribe-1",
+ *   verbose: true,
  * });
- * console.log(result.text, result.words);
  * ```
- * `durationMs` measures the original model request. On a cache hit,
- * `cacheDurationMs` measures reading and validating the saved transcript.
- * Fresh requests return `null` for `cacheDurationMs`.
  *
  * @example
  * ```ts
@@ -128,6 +125,8 @@ export default async function transcribeGemini(
     location?: string;
     /** Cache results locally. Defaults to true. */
     cache?: boolean;
+    /** Log the returned object, including the transcript and timings. Defaults to false. */
+    verbose?: boolean;
     /** Awaited before each uncached request. Throwing prevents dispatch. */
     beforeRequest?: () => Promise<void> | void;
   } = {},
@@ -150,7 +149,7 @@ export default async function transcribeGemini(
   const project = vertex ? backend.project : undefined;
   const location = vertex ? backend.location : undefined;
   const apiKey = options.apiKey ?? (project && location ? undefined : process.env.AI_KEY);
-  const { beforeRequest, cache } = options;
+  const { beforeRequest, verbose, cache } = options;
   if (options.credentials !== undefined && !(project && location)) {
     throw new Error("Vertex AI credentials require a project and location.");
   }
@@ -174,7 +173,7 @@ export default async function transcribeGemini(
   };
   const identity = { ...backend, account: credentials?.client_email, mimeType, config };
 
-  return requestTranscription(audio, identity, cache, resultSchema, async () => {
+  const transcript = await requestTranscription(audio, identity, cache, resultSchema, async () => {
     if (!apiKey && !(project && location)) {
       throw new Error(
         vertex
@@ -234,4 +233,6 @@ export default async function transcribeGemini(
       totalTokens: usage?.totalTokenCount ?? null,
     };
   });
+  if (verbose) console.log(transcript);
+  return transcript;
 }

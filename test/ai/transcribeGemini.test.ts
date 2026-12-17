@@ -54,6 +54,7 @@ beforeEach(() => {
   vi.stubEnv("AI_LOCATION", undefined);
 });
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
@@ -206,4 +207,18 @@ test("never caches truncated, blocked, empty or partially timed transcripts", as
     await expect(transcribeGemini("bad.wav", options)).rejects.toThrow(/incomplete/i);
   }
   expect((await transcribeGemini("bad.wav", options)).fromCache).toBe(false);
+});
+
+test("verbose logs only the returned transcript, including on a cache hit", async () => {
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
+  const settings = { model: "verbose-test" };
+  const first = await transcribeGemini(recording, settings);
+  expect(log).not.toHaveBeenCalled();
+  const cached = await transcribeGemini(recording, { ...settings, verbose: true });
+  expect(cached).toEqual({ ...first, ...cacheHit });
+  const fresh = await transcribeGemini(recording, { ...settings, verbose: true, cache: false });
+  expect(fresh.fromCache).toBe(false);
+  await transcribeGemini(recording, { ...settings, verbose: false });
+  expect(log.mock.calls).toEqual([[cached], [fresh]]);
+  expect(fetch).toHaveBeenCalledTimes(2);
 });
