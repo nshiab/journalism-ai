@@ -8,7 +8,7 @@
 
 > **askOllama**\<`TResponse`\>(`prompt`, `options?`): `Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `contextWindow`: `number` \| `null`; `durationMs`: `number`; `files`: `object`[]; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number`; `prompt`: `string`; `promptTokenCount`: `number`; `response`: `TResponse`; `systemPrompt`: `string` \| `null`; `temperature`: `number`; `thinkingLevel`: `boolean` \| `"low"` \| `"medium"` \| `"high"` \| `null`; `thoughts`: `string` \| `null`; `tokensPerSecond`: `number` \| `null`; `totalTokens`: `number`; \}\>
 
-Defined in: [askOllama.ts:123](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/askOllama.ts#L123)
+Defined in: [askOllama.ts:118](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/askOllama.ts#L118)
 
 Interacts with a local Ollama model to perform a wide range of tasks.
 
@@ -121,13 +121,6 @@ Sampling temperature (default 0).
 
 Enables reasoning. Pass `true` for models that only support on/off, or `"low"`, `"medium"`, or `"high"` for granular control.
 
-#### verbose?
-
-`boolean`
-
-Log the returned object after processing, including on cache hits. Defaults to false.
-Logs can contain prompts, file paths, answers and model thoughts.
-
 ## Returns
 
 `Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `contextWindow`: `number` \| `null`; `durationMs`: `number`; `files`: `object`[]; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number`; `prompt`: `string`; `promptTokenCount`: `number`; `response`: `TResponse`; `systemPrompt`: `string` \| `null`; `temperature`: `number`; `thinkingLevel`: `boolean` \| `"low"` \| `"medium"` \| `"high"` \| `null`; `thoughts`: `string` \| `null`; `tokensPerSecond`: `number` \| `null`; `totalTokens`: `number`; \}\>
@@ -177,8 +170,4 @@ const result = await askOllama(
 const result = await askOllama("What is the capital of France?");
 console.log(result.response); // "Paris"
 console.log(`${result.totalTokens} tokens in ${result.durationMs}ms`);
-```
-
-```ts
-await askOllama("What is the capital of France?", { verbose: true });
 ```

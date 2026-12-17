@@ -87,10 +87,10 @@ const resultSchema = transcription.extend({
  *
  * @example
  * ```ts
- * await transcribeGemini("./interview.mp3", {
+ * const result = await transcribeGemini("./interview.mp3", {
  *   model: "gemini-transcribe-1",
- *   verbose: true,
  * });
+ * console.log(result.text, result.words);
  * ```
  *
  * @example
@@ -125,8 +125,6 @@ export default async function transcribeGemini(
     location?: string;
     /** Cache results locally. Defaults to true. */
     cache?: boolean;
-    /** Log the returned object, including the transcript and timings. Defaults to false. */
-    verbose?: boolean;
     /** Awaited before each uncached request. Throwing prevents dispatch. */
     beforeRequest?: () => Promise<void> | void;
   } = {},
@@ -149,7 +147,7 @@ export default async function transcribeGemini(
   const project = vertex ? backend.project : undefined;
   const location = vertex ? backend.location : undefined;
   const apiKey = options.apiKey ?? (project && location ? undefined : process.env.AI_KEY);
-  const { beforeRequest, verbose, cache } = options;
+  const { beforeRequest, cache } = options;
   if (options.credentials !== undefined && !(project && location)) {
     throw new Error("Vertex AI credentials require a project and location.");
   }
@@ -173,7 +171,7 @@ export default async function transcribeGemini(
   };
   const identity = { ...backend, account: credentials?.client_email, mimeType, config };
 
-  const transcript = await requestTranscription(audio, identity, cache, resultSchema, async () => {
+  return requestTranscription(audio, identity, cache, resultSchema, async () => {
     if (!apiKey && !(project && location)) {
       throw new Error(
         vertex
@@ -233,6 +231,4 @@ export default async function transcribeGemini(
       totalTokens: usage?.totalTokenCount ?? null,
     };
   });
-  if (verbose) console.log(transcript);
-  return transcript;
 }

@@ -93,12 +93,6 @@ Defaults to `AI_TRANSCRIPTION_MODEL`.
 
 Vertex AI project. Defaults to `AI_PROJECT`.
 
-#### verbose?
-
-`boolean`
-
-Log the returned object, including the transcript and timings. Defaults to false.
-
 #### vertex?
 
 `boolean`
@@ -115,10 +109,10 @@ milliseconds, token counts and estimated USD cost when available.
 ## Examples
 
 ```ts
-await transcribeGemini("./interview.mp3", {
+const result = await transcribeGemini("./interview.mp3", {
   model: "gemini-transcribe-1",
-  verbose: true,
 });
+console.log(result.text, result.words);
 ```
 
 ```ts

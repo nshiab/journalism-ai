@@ -3,7 +3,6 @@ import { existsSync } from "node:fs";
 import { z } from "zod";
 import type { getEmbeddingIdentity } from "../getEmbeddingIdentity.ts";
 import { executeAIRequest, initCache } from "./cache.ts";
-import formatDuration from "./formatDuration.ts";
 import readEmbeddingFile from "./readEmbeddingFile.ts";
 
 const vector = z.array(z.number()).min(1);
@@ -25,7 +24,6 @@ export async function requestEmbedding(
   options: {
     file?: Parameters<typeof readEmbeddingFile>[1];
     cache?: boolean;
-    verbose?: boolean;
   },
   send: (
     file: Awaited<ReturnType<typeof readEmbeddingFile>> | undefined,
@@ -36,10 +34,6 @@ export async function requestEmbedding(
     options.file === undefined
       ? undefined
       : await readEmbeddingFile(input, options.file, identity.backend);
-  if (options.verbose) {
-    console.log(`\n${file ? "File" : "Text"} for ${identity.model}:`);
-    console.log(input.length > 50 ? `${input.slice(0, 50)}...` : input);
-  }
   let cacheFile: string | undefined;
   let legacy = false;
   if (options.cache !== false) {
@@ -68,7 +62,7 @@ export async function requestEmbedding(
     }
   }
 
-  const result = await executeAIRequest<EmbeddingResult>({
+  return executeAIRequest<EmbeddingResult>({
     cacheFile,
     decode(value) {
       const parsed = resultSchema.safeParse(
@@ -96,10 +90,4 @@ export async function requestEmbedding(
       return response;
     },
   });
-  if (options.verbose) {
-    if (result.fromCache) console.log("Returning cached embedding.");
-    else if (result.durationMs !== null)
-      console.log("Execution time:", formatDuration(result.durationMs));
-  }
-  return result;
 }

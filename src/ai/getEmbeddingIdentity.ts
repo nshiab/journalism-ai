@@ -57,7 +57,6 @@ export function getEmbeddingIdentity(
           };
         };
     cache?: boolean;
-    verbose?: boolean;
     beforeRequest?: () => Promise<void> | void;
   } = {},
   environment: Record<string, string | undefined> = process.env,

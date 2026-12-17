@@ -28,7 +28,8 @@ import { requestEmbedding } from "./helpers/embeddingCache.ts";
  *   model: "nomic-embed-text",
  *   contextWindow: 8192,
  * });
- * console.log(result.embedding, result.totalTokens);
+ * const { embedding, ...details } = result;
+ * console.log({ ...details, dimensions: embedding.length });
  * ```
  * @example
  * ```ts
@@ -64,8 +65,6 @@ export default async function getOllamaEmbedding(
     contextWindow?: number;
     /** Cache results locally. Defaults to true. */
     cache?: boolean;
-    /** Log input and timing information. */
-    verbose?: boolean;
     /** Awaited before each uncached request. Throwing prevents dispatch. */
     beforeRequest?: () => Promise<void> | void;
   } = {},

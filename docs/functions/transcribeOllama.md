@@ -79,12 +79,6 @@ Additional headers for this server.
 
 Base URL without `/v1`, for example `http://localhost:11434`.
 
-#### verbose?
-
-`boolean`
-
-Log the returned object, including the transcript and timings. Defaults to false.
-
 ## Returns
 
 `Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `durationMs`: `number`; `durationSeconds`: `number`; `fromCache`: `boolean`; `model`: `string`; `segments`: `object`[]; `text`: `string`; \}\>
@@ -95,8 +89,8 @@ model, cache status and request duration in milliseconds.
 ## Example
 
 ```ts
-await transcribeOllama("./interview.wav", {
+const result = await transcribeOllama("./interview.wav", {
   model: "gemma4:12b-mlx",
-  verbose: true,
 });
+console.log(result.text, result.segments);
 ```

@@ -78,10 +78,6 @@ Defaults to `AI_EMBEDDINGS_MODEL`.
 
 Defaults to AI_EMBEDDINGS_PROVIDER, then OLLAMA, then Gemini.
 
-#### verbose?
-
-`boolean`
-
 #### vertex?
 
 `boolean`

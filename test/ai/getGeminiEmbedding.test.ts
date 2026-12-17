@@ -15,7 +15,7 @@ for (const vertex of [false, true]) {
     () => {
       test("embeds text with the configured model and caches the result", async () => {
         const input = "What is the capital of France?";
-        const result = await getGeminiEmbedding(input, { vertex, verbose: true });
+        const result = await getGeminiEmbedding(input, { vertex });
         expect(result.model).toBe(model);
         expect(result.fromCache).toBe(false);
         expect(result.embedding.length).toBeGreaterThan(0);

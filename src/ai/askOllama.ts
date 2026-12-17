@@ -102,11 +102,6 @@ type OllamaDetailedResponse = Awaited<ReturnType<typeof askOllama>>;
  * console.log(`${result.totalTokens} tokens in ${result.durationMs}ms`);
  * ```
  *
- * @example
- * ```ts
- * await askOllama("What is the capital of France?", { verbose: true });
- * ```
- *
  * @param prompt - The primary text prompt.
  * @param options.model - Model name; defaults to `AI_MODEL` env var.
  * @param options.ollama - Custom `Ollama` instance targeting a specific host.
@@ -130,11 +125,6 @@ export default function askOllama<TResponse = unknown>(
     schemaJson?: unknown;
     /** Cache the original model response after successful processing. Defaults to true. */
     cache?: boolean;
-    /**
-     * Log the returned object after processing, including on cache hits. Defaults to false.
-     * Logs can contain prompts, file paths, answers and model thoughts.
-     */
-    verbose?: boolean;
     /** Awaited before each uncached model request. Throwing prevents dispatch. */
     beforeRequest?: () => Promise<void> | void;
     contextWindow?: number;
@@ -244,7 +234,7 @@ export default async function askOllama(
           schemaJson: options.schemaJson,
         });
 
-  const answer = await executeAIRequest<Omit<OllamaDetailedResponse, "cacheDurationMs">>({
+  return executeAIRequest<Omit<OllamaDetailedResponse, "cacheDurationMs">>({
     cacheFile: cache?.cacheFile,
     decode: (value) => ollamaCachedResponse.parse(value),
     processResult(result) {
@@ -278,6 +268,4 @@ export default async function askOllama(
       };
     },
   });
-  if (options.verbose) console.log(answer);
-  return answer;
 }

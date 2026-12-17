@@ -45,7 +45,8 @@ import readVertexCredentials from "./helpers/readVertexCredentials.ts";
  * const result = await getGeminiEmbedding("Local reporting matters.", {
  *   model: "gemini-embedding-2",
  * });
- * console.log(result.embedding, result.estimatedCost);
+ * const { embedding, ...details } = result;
+ * console.log({ ...details, dimensions: embedding.length });
  * ```
  * @example
  * ```ts
@@ -104,8 +105,6 @@ export default async function getGeminiEmbedding(
         };
     /** Cache results locally. Defaults to true. */
     cache?: boolean;
-    /** Log input and timing information. */
-    verbose?: boolean;
     /** Awaited before each uncached request. Throwing prevents dispatch. */
     beforeRequest?: () => Promise<void> | void;
   } = {},
