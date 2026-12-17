@@ -6,9 +6,9 @@
 
 # Function: askGemini()
 
-> **askGemini**\<`ResponseValue`\>(`prompt`, `options?`): `Promise`\<\{ `durationMs`: `number`; `estimatedCost`: `number` \| `null`; `files`: `object`[]; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number`; `prompt`: `string`; `promptTokenCount`: `number`; `response`: `ResponseValue`; `safetyEnabled`: `boolean`; `systemPrompt`: `string` \| `null`; `thinkingLevel`: `"minimal"` \| `"low"` \| `"medium"` \| `"high"` \| `null`; `thoughts`: `string` \| `null`; `thoughtsTokenCount`: `number`; `tokensPerSecond`: `number` \| `null`; `totalTokens`: `number`; `webSearch`: `boolean`; \}\>
+> **askGemini**\<`ResponseValue`\>(`prompt`, `options?`): `Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `durationMs`: `number`; `estimatedCost`: `number` \| `null`; `files`: `object`[]; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number`; `prompt`: `string`; `promptTokenCount`: `number`; `response`: `ResponseValue`; `safetyEnabled`: `boolean`; `systemPrompt`: `string` \| `null`; `thinkingLevel`: `"minimal"` \| `"low"` \| `"medium"` \| `"high"` \| `null`; `thoughts`: `string` \| `null`; `thoughtsTokenCount`: `number`; `tokensPerSecond`: `number` \| `null`; `totalTokens`: `number`; `webSearch`: `boolean`; \}\>
 
-Defined in: [askGemini.ts:190](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/askGemini.ts#L190)
+Defined in: [askGemini.ts:194](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/askGemini.ts#L194)
 
 Interacts with Google's Gemini models to perform a wide range of tasks,
 from answering questions to analyzing multimedia content.
@@ -16,6 +16,10 @@ from answering questions to analyzing multimedia content.
 **Authentication**: set `AI_KEY` (API key) or `AI_PROJECT` + `AI_LOCATION`
 (Vertex AI) environment variables, or pass credentials directly via options.
 The Gemini Developer API defaults to `v1`.
+
+`durationMs` measures the original model request. On a cache hit,
+`cacheDurationMs` measures reading and validating the saved response,
+excluding `processResponse`. Fresh requests return `null` for `cacheDurationMs`.
 
 **Caching**: `processResponse` runs on fresh and cached answers. Only the
 original answer is saved in `.journalism-cache` after processing succeeds.
@@ -183,7 +187,7 @@ Enable web search grounding (extra cost).
 
 ## Returns
 
-`Promise`\<\{ `durationMs`: `number`; `estimatedCost`: `number` \| `null`; `files`: `object`[]; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number`; `prompt`: `string`; `promptTokenCount`: `number`; `response`: `ResponseValue`; `safetyEnabled`: `boolean`; `systemPrompt`: `string` \| `null`; `thinkingLevel`: `"minimal"` \| `"low"` \| `"medium"` \| `"high"` \| `null`; `thoughts`: `string` \| `null`; `thoughtsTokenCount`: `number`; `tokensPerSecond`: `number` \| `null`; `totalTokens`: `number`; `webSearch`: `boolean`; \}\>
+`Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `durationMs`: `number`; `estimatedCost`: `number` \| `null`; `files`: `object`[]; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number`; `prompt`: `string`; `promptTokenCount`: `number`; `response`: `ResponseValue`; `safetyEnabled`: `boolean`; `systemPrompt`: `string` \| `null`; `thinkingLevel`: `"minimal"` \| `"low"` \| `"medium"` \| `"high"` \| `null`; `thoughts`: `string` \| `null`; `thoughtsTokenCount`: `number`; `tokensPerSecond`: `number` \| `null`; `totalTokens`: `number`; `webSearch`: `boolean`; \}\>
 
 ## Examples
 

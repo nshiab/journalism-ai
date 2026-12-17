@@ -18,6 +18,10 @@ import { requestEmbedding } from "./helpers/embeddingCache.ts";
  * by content and type. A hit preserves the original timing and token counts.
  * Missing measurements are `null`.
  *
+ * `durationMs` measures the original model request. On a cache hit,
+ * `cacheDurationMs` measures reading and validating the saved embedding.
+ * Fresh requests return `null` for `cacheDurationMs`.
+ *
  * @example
  * ```ts
  * await getOllamaEmbedding("Local reporting matters.", {
@@ -61,9 +65,11 @@ export default async function getOllamaEmbedding(
     /** Cache results locally. Defaults to true. */
     cache?: boolean;
     /**
-     * Log the provider, model, input type, a short text or filename preview,
+     * Logging is off by default. Set `verbose: true` to log the provider, model,
+     * input type, a short text or filename preview,
      * vector dimensions, cache status, duration and token counts.
-     * Cache hits label the original request's measurements. Defaults to false.
+     * On a hit, `cacheDurationMs` shows the current read time and `originalRequest`
+     * groups the original request's measurements.
      */
     verbose?: boolean;
     /** Awaited before each uncached request. Throwing prevents dispatch. */
@@ -73,6 +79,8 @@ export default async function getOllamaEmbedding(
   embedding: number[];
   model: string;
   fromCache: boolean;
+  /** Milliseconds spent reading and validating this cache hit, or null for a fresh request. */
+  cacheDurationMs: number | null;
   durationMs: number | null;
   promptTokenCount: number | null;
   totalTokens: number | null;

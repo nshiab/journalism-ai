@@ -6,9 +6,9 @@
 
 # Function: getOllamaEmbedding()
 
-> **getOllamaEmbedding**(`input`, `options?`): `Promise`\<\{ `durationMs`: `number` \| `null`; `embedding`: `number`[]; `fromCache`: `boolean`; `model`: `string`; `promptTokenCount`: `number` \| `null`; `totalTokens`: `number` \| `null`; \}\>
+> **getOllamaEmbedding**(`input`, `options?`): `Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `durationMs`: `number` \| `null`; `embedding`: `number`[]; `fromCache`: `boolean`; `model`: `string`; `promptTokenCount`: `number` \| `null`; `totalTokens`: `number` \| `null`; \}\>
 
-Defined in: [getOllamaEmbedding.ts:42](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/getOllamaEmbedding.ts#L42)
+Defined in: [getOllamaEmbedding.ts:46](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/getOllamaEmbedding.ts#L46)
 
 Gets one embedding for text or a local file using Ollama.
 
@@ -23,6 +23,10 @@ and embed each part separately.
 Results are cached by default in `.journalism-cache`. Local files are keyed
 by content and type. A hit preserves the original timing and token counts.
 Missing measurements are `null`.
+
+`durationMs` measures the original model request. On a cache hit,
+`cacheDurationMs` measures reading and validating the saved embedding.
+Fresh requests return `null` for `cacheDurationMs`.
 
 ## Parameters
 
@@ -94,13 +98,15 @@ Non-secret endpoint required for custom adapters outside the Ollama SDK.
 
 `boolean`
 
-Log the provider, model, input type, a short text or filename preview,
+Logging is off by default. Set `verbose: true` to log the provider, model,
+input type, a short text or filename preview,
 vector dimensions, cache status, duration and token counts.
-Cache hits label the original request's measurements. Defaults to false.
+On a hit, `cacheDurationMs` shows the current read time and `originalRequest`
+groups the original request's measurements.
 
 ## Returns
 
-`Promise`\<\{ `durationMs`: `number` \| `null`; `embedding`: `number`[]; `fromCache`: `boolean`; `model`: `string`; `promptTokenCount`: `number` \| `null`; `totalTokens`: `number` \| `null`; \}\>
+`Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `durationMs`: `number` \| `null`; `embedding`: `number`[]; `fromCache`: `boolean`; `model`: `string`; `promptTokenCount`: `number` \| `null`; `totalTokens`: `number` \| `null`; \}\>
 
 The vector, model, cache status, token counts and duration in milliseconds.
 

@@ -47,6 +47,10 @@ export type AskGeminiOptions<ResponseValue = unknown> = NonNullable<
  * (Vertex AI) environment variables, or pass credentials directly via options.
  * The Gemini Developer API defaults to `v1`.
  *
+ * `durationMs` measures the original model request. On a cache hit,
+ * `cacheDurationMs` measures reading and validating the saved response,
+ * excluding `processResponse`. Fresh requests return `null` for `cacheDurationMs`.
+ *
  * **Caching**: `processResponse` runs on fresh and cached answers. Only the
  * original answer is saved in `.journalism-cache` after processing succeeds.
  * If the callback throws or rejects, the entry is discarded and the next call
@@ -246,6 +250,8 @@ export default function askGemini<ResponseValue = unknown>(
 ): Promise<{
   response: ResponseValue;
   fromCache: boolean;
+  /** Milliseconds spent reading and validating this cache hit, or null for a fresh request. */
+  cacheDurationMs: number | null;
   prompt: string;
   systemPrompt: string | null;
   webSearch: boolean;
@@ -458,7 +464,7 @@ export default async function askGemini(
         request,
         parseJson: Boolean(options.schemaJson),
       });
-  return executeAIRequest<GeminiDetailedResponse>({
+  return executeAIRequest<Omit<GeminiDetailedResponse, "cacheDurationMs">>({
     cacheFile: cache?.cacheFile,
     decode: (value) => geminiCachedResponse.parse(value),
     processResult: (result) => processGeneration(result, options.processResponse),

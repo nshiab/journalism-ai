@@ -103,6 +103,9 @@ export async function requestEmbedding(
       preview: preview.length > 50 ? `${preview.slice(0, 50)}...` : preview,
       dimensions: result.embedding.length,
       cache: result.fromCache ? "hit" : cacheFile ? "miss" : "disabled",
+      ...(result.cacheDurationMs !== null && {
+        cacheDurationMs: Number(result.cacheDurationMs.toFixed(3)),
+      }),
       [result.fromCache ? "originalRequest" : "request"]: {
         duration: result.durationMs === null ? null : formatDuration(result.durationMs),
         promptTokenCount: result.promptTokenCount,
