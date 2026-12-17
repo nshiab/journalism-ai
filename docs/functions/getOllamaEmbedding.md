@@ -98,11 +98,8 @@ Non-secret endpoint required for custom adapters outside the Ollama SDK.
 
 `boolean`
 
-Logging is off by default. Set `verbose: true` to log the provider, model,
-input type, a short text or filename preview,
-vector dimensions, cache status, duration and token counts.
-On a hit, `cacheDurationMs` shows the current read time and `originalRequest`
-groups the original request's measurements.
+Log the result with the vector replaced by its dimension count.
+Logging is off by default. The returned object still contains the full vector.
 
 ## Returns
 

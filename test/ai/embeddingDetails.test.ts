@@ -205,8 +205,7 @@ test("a v2 vector-only cache hit needs no request and has no invented usage, tim
   expect(beforeRequest).not.toHaveBeenCalled();
 });
 
-test("Gemini logs the original request metrics on a hit and stays quiet by default", async () => {
-  vi.spyOn(Date, "now").mockReturnValue(0);
+test("Gemini logs the result with dimensions in place of the vector, including on a hit", async () => {
   const log = vi.spyOn(console, "log").mockImplementation(() => {});
   const requests = mockGoogle({
     embedding: { values: [0.123, 0.456] },
@@ -218,98 +217,46 @@ test("Gemini logs the original request metrics on a hit and stays quiet by defau
     apiKey,
     vertex: true,
     file: { type: "image" },
+    verbose: true,
   } satisfies NonNullable<Parameters<typeof getGeminiEmbedding>[1]>;
   const first = await getGeminiEmbedding(uri, options);
-  expect(log).not.toHaveBeenCalled();
-  const cached = await getGeminiEmbedding(uri, { ...options, verbose: true });
+  const cached = await getGeminiEmbedding(uri, options);
+  await getGeminiEmbedding(uri, { ...options, verbose: false });
+  expect(first.embedding).toEqual([0.123, 0.456]);
+  expect(first.estimatedCost).toBe(0.0000045);
   expect(cached).toEqual({ ...first, ...cacheHit });
   expect(requests).toHaveLength(1);
   expect(log.mock.calls).toEqual([
-    [
-      "Embedding",
-      {
-        provider: "gemini",
-        backend: "vertex",
-        model,
-        inputType: "image",
-        preview: "scan.png",
-        dimensions: 2,
-        cache: "hit",
-        cacheDurationMs: Number(cached.cacheDurationMs?.toFixed(3)),
-        originalRequest: {
-          duration: "0 ms",
-          promptTokenCount: 10,
-          totalTokens: 12,
-          estimatedCostUSD: 0.0000045,
-        },
-      },
-    ],
+    [{ ...first, embedding: "[2 dimensions]" }],
+    [{ ...cached, embedding: "[2 dimensions]" }],
   ]);
 });
 
-test("Gemini logs missing token counts and cost as null when caching is disabled", async () => {
-  vi.spyOn(Date, "now").mockReturnValue(0);
+test("Gemini preserves missing usage and cost in the uncached log", async () => {
   const log = vi.spyOn(console, "log").mockImplementation(() => {});
   mockGoogle({ embeddings: [{ values: [1] }] });
-  await getGeminiEmbedding("News", { apiKey, model, verbose: true, cache: false });
-  expect(log).toHaveBeenCalledWith("Embedding", {
-    provider: "gemini",
-    backend: "gemini-api",
-    model,
-    inputType: "text",
-    preview: "News",
-    dimensions: 1,
-    cache: "disabled",
-    request: {
-      duration: "0 ms",
-      promptTokenCount: null,
-      totalTokens: null,
-      estimatedCostUSD: null,
-    },
-  });
+  const result = await getGeminiEmbedding("News", { apiKey, model, verbose: true, cache: false });
+  expect(result).toMatchObject({ estimatedCost: null, totalTokens: null, promptTokenCount: null });
+  expect(log.mock.calls).toEqual([[{ ...result, embedding: "[1 dimension]" }]]);
 });
 
-test("Ollama logs a short preview and metrics for fresh and cached results", async () => {
+test("Ollama stays quiet by default and logging leaves the cached vector intact", async () => {
   const log = vi.spyOn(console, "log").mockImplementation(() => {});
   const embed = vi.fn(async () => ({
     embeddings: [[0.123, 0.456, 0.789]],
     total_duration: 2_500_000,
     prompt_eval_count: 0,
   }));
-  const options = {
-    model: "local",
-    ollama: { embeddingEndpoint: "http://test.local", embed },
-    verbose: true,
-  };
-  const prefix = "A".repeat(50);
-  const input = prefix + "hidden text";
-  const first = await getOllamaEmbedding(input, options);
-  const cached = await getOllamaEmbedding(input, options);
+  const options = { model: "local", ollama: { embeddingEndpoint: "http://test.local", embed } };
+  const first = await getOllamaEmbedding("Local reporting", options);
+  expect(log).not.toHaveBeenCalled();
+  const cached = await getOllamaEmbedding("Local reporting", { ...options, verbose: true });
   expect(cached).toEqual({ ...first, ...cacheHit });
-  expect(await getOllamaEmbedding(input, { ...options, verbose: false })).toEqual({
-    ...cached,
-    ...cacheHit,
-  });
-  expect(embed).toHaveBeenCalledTimes(1);
-  const summary = {
-    provider: "ollama",
-    backend: "ollama",
-    model: "local",
-    inputType: "text",
-    preview: prefix + "...",
-    dimensions: 3,
-  };
-  const request = { duration: "2.5 ms", promptTokenCount: 0, totalTokens: 0 };
+  expect(cached.embedding).toEqual([0.123, 0.456, 0.789]);
+  const fresh = await getOllamaEmbedding("Another story", { ...options, verbose: true });
+  expect(embed).toHaveBeenCalledTimes(2);
   expect(log.mock.calls).toEqual([
-    ["Embedding", { ...summary, cache: "miss", request }],
-    [
-      "Embedding",
-      {
-        ...summary,
-        cache: "hit",
-        cacheDurationMs: Number(cached.cacheDurationMs?.toFixed(3)),
-        originalRequest: request,
-      },
-    ],
+    [{ ...cached, embedding: "[3 dimensions]" }],
+    [{ ...fresh, embedding: "[3 dimensions]" }],
   ]);
 });

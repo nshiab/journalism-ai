@@ -8,7 +8,7 @@
 
 > **askGemini**\<`ResponseValue`\>(`prompt`, `options?`): `Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `durationMs`: `number`; `estimatedCost`: `number` \| `null`; `files`: `object`[]; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number`; `prompt`: `string`; `promptTokenCount`: `number`; `response`: `ResponseValue`; `safetyEnabled`: `boolean`; `systemPrompt`: `string` \| `null`; `thinkingLevel`: `"minimal"` \| `"low"` \| `"medium"` \| `"high"` \| `null`; `thoughts`: `string` \| `null`; `thoughtsTokenCount`: `number`; `tokensPerSecond`: `number` \| `null`; `totalTokens`: `number`; `webSearch`: `boolean`; \}\>
 
-Defined in: [askGemini.ts:194](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/askGemini.ts#L194)
+Defined in: [askGemini.ts:199](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/askGemini.ts#L199)
 
 Interacts with Google's Gemini models to perform a wide range of tasks,
 from answering questions to analyzing multimedia content.
@@ -173,6 +173,13 @@ Reasoning token budget for models that accept budgets. Use `0` to disable thinki
 
 Use `"minimal"`, `"low"`, `"medium"`, or `"high"` as supported by the model. Defaults to `"low"` when no budget is supplied. Set a level explicitly to request thought summaries.
 
+#### verbose?
+
+`boolean`
+
+Log the returned object after processing, including on cache hits. Defaults to false.
+Logs can contain prompts, file paths, answers and model thoughts.
+
 #### vertex?
 
 `boolean`
@@ -273,4 +280,8 @@ const result = await askGemini("Summarize these notes.", {
   },
 });
 console.log(result.response);
+```
+
+```ts
+await askGemini("What is the capital of France?", { verbose: true });
 ```

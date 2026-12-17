@@ -1,7 +1,7 @@
 import { dispatchRequest } from "./helpers/cache.ts";
 import ollama from "ollama";
 import { getEmbeddingIdentity } from "./getEmbeddingIdentity.ts";
-import { requestEmbedding } from "./helpers/embeddingCache.ts";
+import { logEmbedding, requestEmbedding } from "./helpers/embeddingCache.ts";
 
 /**
  * Gets one embedding for text or a local file using Ollama.
@@ -65,11 +65,8 @@ export default async function getOllamaEmbedding(
     /** Cache results locally. Defaults to true. */
     cache?: boolean;
     /**
-     * Logging is off by default. Set `verbose: true` to log the provider, model,
-     * input type, a short text or filename preview,
-     * vector dimensions, cache status, duration and token counts.
-     * On a hit, `cacheDurationMs` shows the current read time and `originalRequest`
-     * groups the original request's measurements.
+     * Log the result with the vector replaced by its dimension count.
+     * Logging is off by default. The returned object still contains the full vector.
      */
     verbose?: boolean;
     /** Awaited before each uncached request. Throwing prevents dispatch. */
@@ -88,8 +85,8 @@ export default async function getOllamaEmbedding(
   const identity = getEmbeddingIdentity({ ...options, provider: "ollama" });
   // The SDK forwards structured media even though its current types only list strings.
   const client: NonNullable<typeof options.ollama> = options.ollama ?? ollama;
-  const { contextWindow, beforeRequest } = options;
-  return requestEmbedding(input, identity, options, async (file) => {
+  const { contextWindow, beforeRequest, verbose } = options;
+  const embedding = await requestEmbedding(input, identity, options, async (file) => {
     const content = file?.bytes?.toString(file.type === "text" ? "utf8" : "base64") ?? input;
     const request = {
       model: identity.model,
@@ -116,4 +113,6 @@ export default async function getOllamaEmbedding(
       totalTokens: promptTokenCount,
     };
   });
+  if (verbose) logEmbedding(embedding);
+  return embedding;
 }

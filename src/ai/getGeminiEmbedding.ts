@@ -1,7 +1,7 @@
 import { dispatchRequest } from "./helpers/cache.ts";
 import { GoogleGenAI, type Part } from "@google/genai";
 import { getEmbeddingIdentity } from "./getEmbeddingIdentity.ts";
-import { requestEmbedding } from "./helpers/embeddingCache.ts";
+import { logEmbedding, requestEmbedding } from "./helpers/embeddingCache.ts";
 import estimateGeminiEmbeddingCost from "./helpers/estimateGeminiEmbeddingCost.ts";
 import readVertexCredentials from "./helpers/readVertexCredentials.ts";
 
@@ -105,11 +105,8 @@ export default async function getGeminiEmbedding(
     /** Cache results locally. Defaults to true. */
     cache?: boolean;
     /**
-     * Logging is off by default. Set `verbose: true` to log the provider, model,
-     * input type, a short text or filename preview,
-     * vector dimensions, cache status, duration, token counts and estimated USD cost.
-     * On a hit, `cacheDurationMs` shows the current read time and `originalRequest`
-     * groups the original request's measurements.
+     * Log the result with the vector replaced by its dimension count.
+     * Logging is off by default. The returned object still contains the full vector.
      */
     verbose?: boolean;
     /** Awaited before each uncached request. Throwing prevents dispatch. */
@@ -135,7 +132,7 @@ export default async function getGeminiEmbedding(
     throw new Error("Vertex AI credentials require a project and location.");
   }
   const apiKey = options.apiKey ?? (project && location ? undefined : process.env.AI_KEY);
-  const { beforeRequest } = options;
+  const { beforeRequest, verbose } = options;
   const credentials =
     options.credentials === undefined
       ? undefined
@@ -217,5 +214,7 @@ export default async function getGeminiEmbedding(
     },
     credentials?.client_email,
   );
-  return { ...embedding, estimatedCost: embedding.estimatedCost ?? null };
+  const result = { ...embedding, estimatedCost: embedding.estimatedCost ?? null };
+  if (verbose) logEmbedding(result);
+  return result;
 }

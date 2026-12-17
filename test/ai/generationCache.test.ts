@@ -16,6 +16,7 @@ vi.mock("@google/genai", async (importOriginal) => ({
 }));
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.clearAllMocks();
   vi.unstubAllEnvs();
 });
@@ -35,6 +36,8 @@ for (const provider of ["Gemini", "Ollama"]) {
     prompt: string,
     options: {
       cache?: boolean;
+      verbose?: boolean;
+      processResponse?: (response: unknown) => unknown;
       beforeRequest?: () => void | Promise<void>;
       files?: { type: "text"; path: string }[];
     },
@@ -42,6 +45,24 @@ for (const provider of ["Gemini", "Ollama"]) {
     provider === "Gemini"
       ? askGemini(prompt, { model, apiKey: "test-key", ...options })
       : askOllama(prompt, { model, ollama: client(), ...options });
+
+  test(`${provider} logs only the final result when verbose is enabled`, async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const prompt = "Verbose generation";
+    const first = await ask(prompt, {});
+    expect(log).not.toHaveBeenCalled();
+    const hit = await ask(prompt, {
+      verbose: true,
+      processResponse: (value) => ({ processed: value }),
+    });
+    expect(hit.fromCache).toBe(true);
+    expect(hit.response).toEqual({ processed: first.response });
+    const fresh = await ask(prompt, { verbose: true, cache: false });
+    expect(fresh.fromCache).toBe(false);
+    await ask(prompt, { verbose: false });
+    expect(log.mock.calls).toEqual([[hit], [fresh]]);
+    expect(dispatch).toHaveBeenCalledTimes(2);
+  });
 
   test(`${provider} awaits beforeRequest only for uncached calls`, async () => {
     const prompt = "Await the hook";

@@ -172,6 +172,11 @@ export type AskGeminiOptions<ResponseValue = unknown> = NonNullable<
  * console.log(result.response);
  * ```
  *
+ * @example
+ * ```ts
+ * await askGemini("What is the capital of France?", { verbose: true });
+ * ```
+ *
  * @param prompt - The primary text prompt.
  * @param options.systemPrompt - Optional system prompt.
  * @param options.model - Model name; defaults to `AI_MODEL` env var.
@@ -231,6 +236,11 @@ export default function askGemini<ResponseValue = unknown>(
     schemaJson?: unknown;
     /** Cache the original model response after successful processing. Defaults to true. */
     cache?: boolean;
+    /**
+     * Log the returned object after processing, including on cache hits. Defaults to false.
+     * Logs can contain prompts, file paths, answers and model thoughts.
+     */
+    verbose?: boolean;
     /** Awaited before each uncached model request. Throwing prevents dispatch. */
     beforeRequest?: () => Promise<void> | void;
     /** Transform or validate the model response on every call, including cache hits. A failure discards the entry. */
@@ -464,7 +474,7 @@ export default async function askGemini(
         request,
         parseJson: Boolean(options.schemaJson),
       });
-  return executeAIRequest<Omit<GeminiDetailedResponse, "cacheDurationMs">>({
+  const answer = await executeAIRequest<Omit<GeminiDetailedResponse, "cacheDurationMs">>({
     cacheFile: cache?.cacheFile,
     decode: (value) => geminiCachedResponse.parse(value),
     processResult: (result) => processGeneration(result, options.processResponse),
@@ -539,4 +549,6 @@ export default async function askGemini(
       };
     },
   });
+  if (options.verbose) console.log(answer);
+  return answer;
 }

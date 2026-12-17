@@ -1,10 +1,8 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { basename } from "node:path";
 import { z } from "zod";
 import type { getEmbeddingIdentity } from "../getEmbeddingIdentity.ts";
 import { executeAIRequest, initCache } from "./cache.ts";
-import formatDuration from "./formatDuration.ts";
 import readEmbeddingFile from "./readEmbeddingFile.ts";
 
 const vector = z.array(z.number()).min(1);
@@ -26,7 +24,6 @@ export async function requestEmbedding(
   options: {
     file?: Parameters<typeof readEmbeddingFile>[1];
     cache?: boolean;
-    verbose?: boolean;
   },
   send: (
     file: Awaited<ReturnType<typeof readEmbeddingFile>> | undefined,
@@ -65,7 +62,7 @@ export async function requestEmbedding(
     }
   }
 
-  const result = await executeAIRequest<EmbeddingResult>({
+  return executeAIRequest<EmbeddingResult>({
     cacheFile,
     decode(value) {
       const parsed = resultSchema.safeParse(
@@ -93,26 +90,9 @@ export async function requestEmbedding(
       return response;
     },
   });
-  if (options.verbose) {
-    const preview = file ? basename(file.uri?.split(/[?#]/, 1)[0] ?? input) : input;
-    console.log("Embedding", {
-      provider: identity.provider,
-      backend: identity.backend,
-      model: result.model,
-      inputType: file?.type ?? "text",
-      preview: preview.length > 50 ? `${preview.slice(0, 50)}...` : preview,
-      dimensions: result.embedding.length,
-      cache: result.fromCache ? "hit" : cacheFile ? "miss" : "disabled",
-      ...(result.cacheDurationMs !== null && {
-        cacheDurationMs: Number(result.cacheDurationMs.toFixed(3)),
-      }),
-      [result.fromCache ? "originalRequest" : "request"]: {
-        duration: result.durationMs === null ? null : formatDuration(result.durationMs),
-        promptTokenCount: result.promptTokenCount,
-        totalTokens: result.totalTokens,
-        ...(identity.provider === "gemini" && { estimatedCostUSD: result.estimatedCost ?? null }),
-      },
-    });
-  }
-  return result;
+}
+
+export function logEmbedding(result: EmbeddingResult) {
+  const size = result.embedding.length;
+  console.log({ ...result, embedding: `[${size} dimension${size === 1 ? "" : "s"}]` });
 }
