@@ -1,4 +1,4 @@
-[**Journalism AI v4.0.1**](../index.md)
+[**Journalism AI v4.0.2**](../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **getOllamaEmbedding**(`input`, `options?`): `Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `durationMs`: `number` \| `null`; `embedding`: `number`[]; `fromCache`: `boolean`; `model`: `string`; `promptTokenCount`: `number` \| `null`; `totalTokens`: `number` \| `null`; \}\>
 
-Defined in: [getOllamaEmbedding.ts:47](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/getOllamaEmbedding.ts#L47)
+Defined in: [getOllamaEmbedding.ts:47](https://github.com/nshiab/journalism-ai/blob/v4.0.2/src/ai/getOllamaEmbedding.ts#L47)
 
 Gets one embedding for text or a local file using Ollama.
 
