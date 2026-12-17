@@ -163,9 +163,7 @@ export default async function transcribeGemini(
     options.credentials === undefined
       ? undefined
       : await readVertexCredentials(options.credentials);
-  const audio = remote
-    ? recording
-    : await readRecording(recording, vertex ? 256 * 1024 * 1024 : 75_000_000);
+  const audio = remote ? recording : await readRecording(recording);
   const config = {
     audioTranscriptionConfig: {
       mode: AudioTranscriptionConfigMode.VERBATIM,

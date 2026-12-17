@@ -1,5 +1,5 @@
 import { cacheHit } from "./helpers/cacheHit.ts";
-import { existsSync, readdirSync, truncateSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, writeFileSync } from "node:fs";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { transcribeGemini } from "../../src/index.ts";
 
@@ -220,14 +220,25 @@ test("rejects unsupported recordings or credentials before pacing and dispatch",
   await expect(
     transcribeGemini(recording, { credentials: "keys.json", beforeRequest }),
   ).rejects.toThrow(/project and location/);
-  truncateSync(recording, 75_000_001);
-  await expect(transcribeGemini(recording, settings)).rejects.toThrow(/too large/);
-  truncateSync(recording, 256 * 1024 * 1024 + 1);
-  await expect(transcribeGemini(recording, { ...settings, vertex: true })).rejects.toThrow(
-    /too large/,
-  );
+  writeFileSync(recording, "");
+  await expect(transcribeGemini(recording, settings)).rejects.toThrow(/empty/);
   expect(beforeRequest).not.toHaveBeenCalled();
   expect(fetch).not.toHaveBeenCalled();
+});
+
+test("propagates upload size errors from both Gemini backends", async () => {
+  for (const vertex of [false, true]) {
+    fetch.mockResolvedValueOnce(
+      Response.json(
+        { error: { code: 413, message: "Request payload too large" } },
+        { status: 413 },
+      ),
+    );
+    await expect(transcribeGemini(recording, { ...options, vertex, cache: false })).rejects.toThrow(
+      /Request payload too large/,
+    );
+  }
+  expect(fetch).toHaveBeenCalledTimes(2);
 });
 
 test("prevents dispatch when the request hook rejects and skips all disk caching when disabled", async () => {

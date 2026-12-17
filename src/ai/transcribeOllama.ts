@@ -107,7 +107,7 @@ export default async function transcribeOllama(
   const endpoint = host.href.replace(/\/$/, "") + "/v1/audio/transcriptions";
   const headers = new Headers(ollama?.headers);
   headers.delete("Content-Type");
-  const audio = await readRecording(recording, 512 * 1024 * 1024);
+  const audio = await readRecording(recording);
   const identity = {
     backend: "ollama",
     model,

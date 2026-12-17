@@ -1,5 +1,5 @@
 import { cacheHit } from "./helpers/cacheHit.ts";
-import { readdirSync, readFileSync, truncateSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { transcribeOllama } from "../../src/index.ts";
 
@@ -91,8 +91,6 @@ test("fails before dispatch on unsupported sources, empty audio, missing model o
   await expect(
     Reflect.apply(transcribeOllama, undefined, [recording, { ollama: {}, beforeRequest }]),
   ).rejects.toThrow(/ollama.host/);
-  truncateSync(recording, 512 * 1024 * 1024 + 1);
-  await expect(transcribeOllama(recording, { beforeRequest })).rejects.toThrow(/too large/);
   writeFileSync(recording, "");
   await expect(transcribeOllama(recording, { beforeRequest })).rejects.toThrow(/empty/);
   vi.stubEnv("AI_TRANSCRIPTION_MODEL", undefined);
@@ -117,6 +115,8 @@ test("propagates failures, rejects incomplete transcripts and retries uncached",
     Response.json({ error: { message: "model not loaded" } }, { status: 404 }),
   );
   await expect(transcribeOllama(recording)).rejects.toThrow(/404.*model not loaded/);
+  fetch.mockResolvedValueOnce(new Response("Recording too large", { status: 413 }));
+  await expect(transcribeOllama(recording)).rejects.toThrow(/413.*Recording too large/);
   for (const change of [
     { text: "" },
     { segments: [] },

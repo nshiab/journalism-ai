@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFile, stat } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { z } from "zod";
 import { executeAIRequest, initCache } from "./cache.ts";
 
@@ -12,13 +12,10 @@ export function transcriptionModel(model = process.env.AI_TRANSCRIPTION_MODEL) {
   return model;
 }
 
-export async function readRecording(path: string, maxBytes: number) {
-  const { size } = await stat(path);
-  if (!size) throw new Error("The recording is empty.");
-  if (size > maxBytes) {
-    throw new Error("Recording too large for direct upload. Split it into smaller files.");
-  }
-  return readFile(path);
+export async function readRecording(path: string) {
+  const audio = await readFile(path);
+  if (!audio.length) throw new Error("The recording is empty.");
+  return audio;
 }
 
 export const timedText = z
