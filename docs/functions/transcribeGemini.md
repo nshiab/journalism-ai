@@ -1,4 +1,4 @@
-[**Journalism AI v4.0.2**](../index.md)
+[**Journalism AI v4.0.3**](../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **transcribeGemini**(`recording`, `options?`): `Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `durationMs`: `number`; `estimatedCost`: `number` \| `null`; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number` \| `null`; `promptTokenCount`: `number` \| `null`; `text`: `string`; `totalTokens`: `number` \| `null`; `words`: `object`[]; \}\>
 
-Defined in: [transcribeGemini.ts:119](https://github.com/nshiab/journalism-ai/blob/v4.0.2/src/ai/transcribeGemini.ts#L119)
+Defined in: [transcribeGemini.ts:119](https://github.com/nshiab/journalism-ai/blob/v4.0.3/src/ai/transcribeGemini.ts#L119)
 
 Transcribes a WAV, MP3, M4A, FLAC, AAC or OGG recording with Gemini.
 Local files are sent inline.

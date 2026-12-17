@@ -1,4 +1,4 @@
-[**Journalism AI v4.0.2**](../index.md)
+[**Journalism AI v4.0.3**](../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **transcribeOllama**(`recording`, `options?`): `Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `durationMs`: `number`; `durationSeconds`: `number`; `fromCache`: `boolean`; `model`: `string`; `segments`: `object`[]; `text`: `string`; \}\>
 
-Defined in: [transcribeOllama.ts:65](https://github.com/nshiab/journalism-ai/blob/v4.0.2/src/ai/transcribeOllama.ts#L65)
+Defined in: [transcribeOllama.ts:65](https://github.com/nshiab/journalism-ai/blob/v4.0.3/src/ai/transcribeOllama.ts#L65)
 
 Transcribes a local WAV recording with Ollama's `/v1/audio/transcriptions`
 endpoint. Choose an audio-capable model.
