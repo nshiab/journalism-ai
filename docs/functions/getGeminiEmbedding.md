@@ -8,7 +8,7 @@
 
 > **getGeminiEmbedding**(`input`, `options?`): `Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `durationMs`: `number` \| `null`; `embedding`: `number`[]; `estimatedCost`: `number` \| `null`; `fromCache`: `boolean`; `model`: `string`; `promptTokenCount`: `number` \| `null`; `totalTokens`: `number` \| `null`; \}\>
 
-Defined in: [getGeminiEmbedding.ts:75](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/getGeminiEmbedding.ts#L75)
+Defined in: [getGeminiEmbedding.ts:76](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/getGeminiEmbedding.ts#L76)
 
 Gets one embedding for text or a file with the Gemini Developer API or
 Google Cloud Agent Platform (Vertex AI).
@@ -104,13 +104,6 @@ Defaults to `AI_EMBEDDINGS_MODEL`.
 
 Vertex AI project. Defaults to `AI_PROJECT`.
 
-#### verbose?
-
-`boolean`
-
-Log the result with the vector replaced by its dimension count.
-Logging is off by default. The returned object still contains the full vector.
-
 #### vertex?
 
 `boolean`
@@ -126,10 +119,11 @@ The vector, model, cache status, timing, token counts and estimated USD cost.
 ## Examples
 
 ```ts
-await getGeminiEmbedding("Local reporting matters.", {
-  verbose: true,
+const result = await getGeminiEmbedding("Local reporting matters.", {
   model: "gemini-embedding-2",
 });
+const { embedding, ...details } = result;
+console.log({ ...details, dimensions: embedding.length });
 ```
 
 ```ts

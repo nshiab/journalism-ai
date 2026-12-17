@@ -1,7 +1,7 @@
 import { dispatchRequest } from "./helpers/cache.ts";
 import ollama from "ollama";
 import { getEmbeddingIdentity } from "./getEmbeddingIdentity.ts";
-import { logEmbedding, requestEmbedding } from "./helpers/embeddingCache.ts";
+import { requestEmbedding } from "./helpers/embeddingCache.ts";
 
 /**
  * Gets one embedding for text or a local file using Ollama.
@@ -24,11 +24,12 @@ import { logEmbedding, requestEmbedding } from "./helpers/embeddingCache.ts";
  *
  * @example
  * ```ts
- * await getOllamaEmbedding("Local reporting matters.", {
- *   verbose: true,
+ * const result = await getOllamaEmbedding("Local reporting matters.", {
  *   model: "nomic-embed-text",
  *   contextWindow: 8192,
  * });
+ * const { embedding, ...details } = result;
+ * console.log({ ...details, dimensions: embedding.length });
  * ```
  * @example
  * ```ts
@@ -64,11 +65,6 @@ export default async function getOllamaEmbedding(
     contextWindow?: number;
     /** Cache results locally. Defaults to true. */
     cache?: boolean;
-    /**
-     * Log the result with the vector replaced by its dimension count.
-     * Logging is off by default. The returned object still contains the full vector.
-     */
-    verbose?: boolean;
     /** Awaited before each uncached request. Throwing prevents dispatch. */
     beforeRequest?: () => Promise<void> | void;
   } = {},
@@ -85,8 +81,8 @@ export default async function getOllamaEmbedding(
   const identity = getEmbeddingIdentity({ ...options, provider: "ollama" });
   // The SDK forwards structured media even though its current types only list strings.
   const client: NonNullable<typeof options.ollama> = options.ollama ?? ollama;
-  const { contextWindow, beforeRequest, verbose } = options;
-  const embedding = await requestEmbedding(input, identity, options, async (file) => {
+  const { contextWindow, beforeRequest } = options;
+  return requestEmbedding(input, identity, options, async (file) => {
     const content = file?.bytes?.toString(file.type === "text" ? "utf8" : "base64") ?? input;
     const request = {
       model: identity.model,
@@ -113,6 +109,4 @@ export default async function getOllamaEmbedding(
       totalTokens: promptTokenCount,
     };
   });
-  if (verbose) logEmbedding(embedding);
-  return embedding;
 }

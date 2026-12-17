@@ -91,8 +91,3 @@ export async function requestEmbedding(
     },
   });
 }
-
-export function logEmbedding(result: EmbeddingResult) {
-  const size = result.embedding.length;
-  console.log({ ...result, embedding: `[${size} dimension${size === 1 ? "" : "s"}]` });
-}

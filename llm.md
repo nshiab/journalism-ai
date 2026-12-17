@@ -56,7 +56,7 @@ for development commands.
 
 > **askGemini**\<`ResponseValue`\>(`prompt`, `options?`): `Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `durationMs`: `number`; `estimatedCost`: `number` \| `null`; `files`: `object`[]; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number`; `prompt`: `string`; `promptTokenCount`: `number`; `response`: `ResponseValue`; `safetyEnabled`: `boolean`; `systemPrompt`: `string` \| `null`; `thinkingLevel`: `"minimal"` \| `"low"` \| `"medium"` \| `"high"` \| `null`; `thoughts`: `string` \| `null`; `thoughtsTokenCount`: `number`; `tokensPerSecond`: `number` \| `null`; `totalTokens`: `number`; `webSearch`: `boolean`; \}\>
 
-Defined in: [askGemini.ts:199](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/askGemini.ts#L199)
+Defined in: [askGemini.ts:194](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/askGemini.ts#L194)
 
 Interacts with Google's Gemini models to perform a wide range of tasks,
 from answering questions to analyzing multimedia content.
@@ -221,13 +221,6 @@ Reasoning token budget for models that accept budgets. Use `0` to disable thinki
 
 Use `"minimal"`, `"low"`, `"medium"`, or `"high"` as supported by the model. Defaults to `"low"` when no budget is supplied. Set a level explicitly to request thought summaries.
 
-###### verbose?
-
-`boolean`
-
-Log the returned object after processing, including on cache hits. Defaults to false.
-Logs can contain prompts, file paths, answers and model thoughts.
-
 ###### vertex?
 
 `boolean`
@@ -328,10 +321,6 @@ const result = await askGemini("Summarize these notes.", {
   },
 });
 console.log(result.response);
-```
-
-```ts
-await askGemini("What is the capital of France?", { verbose: true });
 ```
 
 ***
@@ -508,7 +497,7 @@ for (const r of results) {
 
 > **askOllama**\<`TResponse`\>(`prompt`, `options?`): `Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `contextWindow`: `number` \| `null`; `durationMs`: `number`; `files`: `object`[]; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number`; `prompt`: `string`; `promptTokenCount`: `number`; `response`: `TResponse`; `systemPrompt`: `string` \| `null`; `temperature`: `number`; `thinkingLevel`: `boolean` \| `"low"` \| `"medium"` \| `"high"` \| `null`; `thoughts`: `string` \| `null`; `tokensPerSecond`: `number` \| `null`; `totalTokens`: `number`; \}\>
 
-Defined in: [askOllama.ts:123](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/askOllama.ts#L123)
+Defined in: [askOllama.ts:118](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/askOllama.ts#L118)
 
 Interacts with a local Ollama model to perform a wide range of tasks.
 
@@ -621,13 +610,6 @@ Sampling temperature (default 0).
 
 Enables reasoning. Pass `true` for models that only support on/off, or `"low"`, `"medium"`, or `"high"` for granular control.
 
-###### verbose?
-
-`boolean`
-
-Log the returned object after processing, including on cache hits. Defaults to false.
-Logs can contain prompts, file paths, answers and model thoughts.
-
 #### Returns
 
 `Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `contextWindow`: `number` \| `null`; `durationMs`: `number`; `files`: `object`[]; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number`; `prompt`: `string`; `promptTokenCount`: `number`; `response`: `TResponse`; `systemPrompt`: `string` \| `null`; `temperature`: `number`; `thinkingLevel`: `boolean` \| `"low"` \| `"medium"` \| `"high"` \| `null`; `thoughts`: `string` \| `null`; `tokensPerSecond`: `number` \| `null`; `totalTokens`: `number`; \}\>
@@ -677,10 +659,6 @@ const result = await askOllama(
 const result = await askOllama("What is the capital of France?");
 console.log(result.response); // "Paris"
 console.log(`${result.totalTokens} tokens in ${result.durationMs}ms`);
-```
-
-```ts
-await askOllama("What is the capital of France?", { verbose: true });
 ```
 
 ***
@@ -759,10 +737,6 @@ Defaults to `AI_EMBEDDINGS_MODEL`.
 
 Defaults to AI_EMBEDDINGS_PROVIDER, then OLLAMA, then Gemini.
 
-###### verbose?
-
-`boolean`
-
 ###### vertex?
 
 `boolean`
@@ -795,7 +769,7 @@ const identity = getEmbeddingIdentity({
 
 > **getGeminiEmbedding**(`input`, `options?`): `Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `durationMs`: `number` \| `null`; `embedding`: `number`[]; `estimatedCost`: `number` \| `null`; `fromCache`: `boolean`; `model`: `string`; `promptTokenCount`: `number` \| `null`; `totalTokens`: `number` \| `null`; \}\>
 
-Defined in: [getGeminiEmbedding.ts:75](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/getGeminiEmbedding.ts#L75)
+Defined in: [getGeminiEmbedding.ts:76](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/getGeminiEmbedding.ts#L76)
 
 Gets one embedding for text or a file with the Gemini Developer API or
 Google Cloud Agent Platform (Vertex AI).
@@ -891,13 +865,6 @@ Defaults to `AI_EMBEDDINGS_MODEL`.
 
 Vertex AI project. Defaults to `AI_PROJECT`.
 
-###### verbose?
-
-`boolean`
-
-Log the result with the vector replaced by its dimension count.
-Logging is off by default. The returned object still contains the full vector.
-
 ###### vertex?
 
 `boolean`
@@ -913,10 +880,11 @@ The vector, model, cache status, timing, token counts and estimated USD cost.
 #### Examples
 
 ```ts
-await getGeminiEmbedding("Local reporting matters.", {
-  verbose: true,
+const result = await getGeminiEmbedding("Local reporting matters.", {
   model: "gemini-embedding-2",
 });
+const { embedding, ...details } = result;
+console.log({ ...details, dimensions: embedding.length });
 ```
 
 ```ts
@@ -945,7 +913,7 @@ console.log(clip.embedding);
 
 > **getOllamaEmbedding**(`input`, `options?`): `Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `durationMs`: `number` \| `null`; `embedding`: `number`[]; `fromCache`: `boolean`; `model`: `string`; `promptTokenCount`: `number` \| `null`; `totalTokens`: `number` \| `null`; \}\>
 
-Defined in: [getOllamaEmbedding.ts:46](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/getOllamaEmbedding.ts#L46)
+Defined in: [getOllamaEmbedding.ts:47](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/getOllamaEmbedding.ts#L47)
 
 Gets one embedding for text or a local file using Ollama.
 
@@ -1031,13 +999,6 @@ Non-secret endpoint required for custom adapters outside the Ollama SDK.
 
 (`request`) => `Promise`\<\{ `embeddings`: `number`[][]; `prompt_eval_count?`: `number`; `total_duration?`: `number`; \}\>
 
-###### verbose?
-
-`boolean`
-
-Log the result with the vector replaced by its dimension count.
-Logging is off by default. The returned object still contains the full vector.
-
 #### Returns
 
 `Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `durationMs`: `number` \| `null`; `embedding`: `number`[]; `fromCache`: `boolean`; `model`: `string`; `promptTokenCount`: `number` \| `null`; `totalTokens`: `number` \| `null`; \}\>
@@ -1047,11 +1008,12 @@ The vector, model, cache status, token counts and duration in milliseconds.
 #### Examples
 
 ```ts
-await getOllamaEmbedding("Local reporting matters.", {
-  verbose: true,
+const result = await getOllamaEmbedding("Local reporting matters.", {
   model: "nomic-embed-text",
   contextWindow: 8192,
 });
+const { embedding, ...details } = result;
+console.log({ ...details, dimensions: embedding.length });
 ```
 
 ```ts

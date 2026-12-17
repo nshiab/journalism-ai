@@ -1,7 +1,7 @@
 import { dispatchRequest } from "./helpers/cache.ts";
 import { GoogleGenAI, type Part } from "@google/genai";
 import { getEmbeddingIdentity } from "./getEmbeddingIdentity.ts";
-import { logEmbedding, requestEmbedding } from "./helpers/embeddingCache.ts";
+import { requestEmbedding } from "./helpers/embeddingCache.ts";
 import estimateGeminiEmbeddingCost from "./helpers/estimateGeminiEmbeddingCost.ts";
 import readVertexCredentials from "./helpers/readVertexCredentials.ts";
 
@@ -42,10 +42,11 @@ import readVertexCredentials from "./helpers/readVertexCredentials.ts";
  *
  * @example
  * ```ts
- * await getGeminiEmbedding("Local reporting matters.", {
- *   verbose: true,
+ * const result = await getGeminiEmbedding("Local reporting matters.", {
  *   model: "gemini-embedding-2",
  * });
+ * const { embedding, ...details } = result;
+ * console.log({ ...details, dimensions: embedding.length });
  * ```
  * @example
  * ```ts
@@ -104,11 +105,6 @@ export default async function getGeminiEmbedding(
         };
     /** Cache results locally. Defaults to true. */
     cache?: boolean;
-    /**
-     * Log the result with the vector replaced by its dimension count.
-     * Logging is off by default. The returned object still contains the full vector.
-     */
-    verbose?: boolean;
     /** Awaited before each uncached request. Throwing prevents dispatch. */
     beforeRequest?: () => Promise<void> | void;
   } = {},
@@ -132,7 +128,7 @@ export default async function getGeminiEmbedding(
     throw new Error("Vertex AI credentials require a project and location.");
   }
   const apiKey = options.apiKey ?? (project && location ? undefined : process.env.AI_KEY);
-  const { beforeRequest, verbose } = options;
+  const { beforeRequest } = options;
   const credentials =
     options.credentials === undefined
       ? undefined
@@ -214,7 +210,5 @@ export default async function getGeminiEmbedding(
     },
     credentials?.client_email,
   );
-  const result = { ...embedding, estimatedCost: embedding.estimatedCost ?? null };
-  if (verbose) logEmbedding(result);
-  return result;
+  return { ...embedding, estimatedCost: embedding.estimatedCost ?? null };
 }
