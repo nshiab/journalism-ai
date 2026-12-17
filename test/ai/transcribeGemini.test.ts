@@ -93,7 +93,9 @@ test("requests verbatim words, combines all parts once and preserves metadata on
         ],
       },
     ],
-    generationConfig: { audioTranscriptionConfig: { mode: "VERBATIM", wordTimestamp: true } },
+    generationConfig: {
+      audioTranscriptionConfig: { mode: "VERBATIM", wordTimestamp: true, diarization: false },
+    },
   });
   writeFileSync("copy.wav", "hello");
   expect(await transcribeGemini("copy.wav", { beforeRequest })).toEqual({
@@ -111,6 +113,51 @@ test("requests verbatim words, combines all parts once and preserves metadata on
   writeFileSync(recording, "changed");
   await transcribeGemini(recording);
   expect(fetch).toHaveBeenCalledTimes(6);
+});
+
+test("maps speaker labels to each word and caches labeled and plain transcripts separately", async () => {
+  const settings = { ...options, vertex: true, model: "speaker-test" };
+  const plain = await transcribeGemini(recording, settings);
+  expect(plain.words[0]).not.toHaveProperty("speaker");
+  expect(await transcribeGemini(recording, { ...settings, diarization: false })).toEqual({
+    ...plain,
+    ...cacheHit,
+  });
+
+  const labeled = parts.map(({ audioTranscription }, index) => ({
+    audioTranscription: { ...audioTranscription, speakerLabel: `spk:${index}` },
+  }));
+  fetch.mockResolvedValueOnce(
+    Response.json({
+      candidates: [{ finishReason: "STOP", content: { parts: labeled } }],
+    }),
+  );
+  const withSpeakers = { ...settings, diarization: true };
+  const result = await transcribeGemini(recording, withSpeakers);
+  expect(result.fromCache).toBe(false);
+  expect(result.text).toBe(plain.text);
+  expect(result.words).toEqual(
+    plain.words.map((word, index) => ({
+      ...word,
+      speaker: index === 0 ? "spk:0" : "spk:1",
+    })),
+  );
+  const [, init] = fetch.mock.calls[1];
+  if (typeof init.body !== "string") throw new Error("Expected JSON body");
+  expect(JSON.parse(init.body)).toMatchObject({
+    generationConfig: {
+      audioTranscriptionConfig: { mode: "VERBATIM", wordTimestamp: true, diarization: true },
+    },
+  });
+  expect(await transcribeGemini(recording, withSpeakers)).toEqual({ ...result, ...cacheHit });
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+test("rejects and never caches missing speaker labels when requested", async () => {
+  const settings = { ...options, diarization: true };
+  await expect(transcribeGemini(recording, settings)).rejects.toThrow(/speaker/i);
+  await expect(transcribeGemini(recording, settings)).rejects.toThrow(/speaker/i);
+  expect(fetch).toHaveBeenCalledTimes(2);
 });
 
 test("sends a Vertex Cloud Storage reference, and uses null for missing token counts and cost", async () => {

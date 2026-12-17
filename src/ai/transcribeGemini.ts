@@ -32,6 +32,7 @@ const partsSchema = z
       audioTranscription: z.object({
         text: z.string().trim().min(1),
         finished: z.literal(true).optional(),
+        speakerLabel: z.string().trim().min(1).optional(),
         words: z
           .array(
             z.object({
@@ -48,7 +49,7 @@ const partsSchema = z
 
 const tokens = z.number().nonnegative().nullable();
 const resultSchema = transcription.extend({
-  words: z.array(timedText).min(1),
+  words: z.array(timedText.safeExtend({ speaker: z.string().min(1).optional() })).min(1),
   promptTokenCount: tokens,
   outputTokenCount: tokens,
   totalTokens: tokens,
@@ -72,6 +73,12 @@ const resultSchema = transcription.extend({
  * the recording. Check quotes, names and figures against the audio. Even a
  * complete response can omit speech.
  *
+ * Set `diarization: true` to add a `speaker` label such as `"spk:0"` to each
+ * word. Labels distinguish voices within one recording. Speaker diarization
+ * works best for audio under 15 minutes. Longer recordings can lose speech
+ * or return inaccurate timestamps without an error. If Gemini omits a
+ * requested speaker label, the function throws.
+ *
  * Transcripts are cached in `.journalism-cache` by local file content or
  * Cloud Storage URI. Replacing a remote object at the same URI can return an
  * older transcript. Use `cache: false` to bypass reads and writes. A hit
@@ -91,8 +98,9 @@ const resultSchema = transcription.extend({
  * ```ts
  * const result = await transcribeGemini("gs://investigation/interview.wav", {
  *   vertex: true,
+ *   diarization: true,
  * });
- * console.log(result.text);
+ * console.log(result.words);
  * ```
  *
  * @param recording - Local audio file path or Cloud Storage URI (Vertex AI only).
@@ -102,11 +110,12 @@ const resultSchema = transcription.extend({
  * @param options.credentials - Path to a service account JSON file or an object with `email` and `privateKey`. Cannot be combined with `apiKey` or `vertex: false`.
  * @param options.project - Vertex AI project. Defaults to `AI_PROJECT`.
  * @param options.location - Vertex AI location. Defaults to `AI_LOCATION`.
+ * @param options.diarization - Add a speaker label to each word. Defaults to `false`.
  * @param options.cache - Cache transcripts locally. Defaults to `true`.
  * @param options.beforeRequest - Runs before each uncached request. The function waits for this callback and cancels the request if it throws.
  *
- * @returns Transcript, timed words, model, cache status, request duration in
- * milliseconds, token counts and estimated USD cost when available.
+ * @returns Transcript, timed words with optional speaker labels, model, cache status,
+ * request duration in milliseconds, token counts and estimated USD cost when available.
  * @category AI
  */
 export default async function transcribeGemini(
@@ -118,12 +127,13 @@ export default async function transcribeGemini(
     credentials?: { email: string; privateKey: string } | string;
     project?: string;
     location?: string;
+    diarization?: boolean;
     cache?: boolean;
     beforeRequest?: () => Promise<void> | void;
   } = {},
 ): Promise<{
   text: string;
-  words: { text: string; start: number; end: number }[];
+  words: { text: string; start: number; end: number; speaker?: string }[];
   model: string;
   fromCache: boolean;
   /** Milliseconds spent reading and validating this cache hit, or null for a fresh request. */
@@ -140,7 +150,7 @@ export default async function transcribeGemini(
   const project = vertex ? backend.project : undefined;
   const location = vertex ? backend.location : undefined;
   const apiKey = options.apiKey ?? (project && location ? undefined : process.env.AI_KEY);
-  const { beforeRequest, cache } = options;
+  const { beforeRequest, cache, diarization = false } = options;
   if (options.credentials !== undefined && !(project && location)) {
     throw new Error("Vertex AI credentials require a project and location.");
   }
@@ -160,7 +170,11 @@ export default async function transcribeGemini(
     ? recording
     : await readRecording(recording, vertex ? 256 * 1024 * 1024 : 75_000_000);
   const config = {
-    audioTranscriptionConfig: { mode: AudioTranscriptionConfigMode.VERBATIM, wordTimestamp: true },
+    audioTranscriptionConfig: {
+      mode: AudioTranscriptionConfigMode.VERBATIM,
+      wordTimestamp: true,
+      diarization,
+    },
   };
   const identity = { ...backend, account: credentials?.client_email, mimeType, config };
 
@@ -198,6 +212,12 @@ export default async function transcribeGemini(
       throw new Error(
         "Invalid or incomplete Gemini transcription. Expected speech with word timestamps.",
       );
+    if (
+      diarization &&
+      parts.data.some(({ audioTranscription }) => !audioTranscription.speakerLabel)
+    ) {
+      throw new Error("Incomplete Gemini transcription. Expected a speaker label for each part.");
+    }
     const usage = result.usageMetadata;
     const audioTokens = usage?.promptTokensDetails?.find(
       ({ modality }) => modality === "AUDIO",
@@ -210,6 +230,7 @@ export default async function transcribeGemini(
           text: word,
           start: startOffset,
           end: endOffset,
+          ...(diarization && { speaker: audioTranscription.speakerLabel }),
         })),
       ),
       model,

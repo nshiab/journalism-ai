@@ -1030,7 +1030,7 @@ console.log(photo.embedding);
 
 > **transcribeGemini**(`recording`, `options?`): `Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `durationMs`: `number`; `estimatedCost`: `number` \| `null`; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number` \| `null`; `promptTokenCount`: `number` \| `null`; `text`: `string`; `totalTokens`: `number` \| `null`; `words`: `object`[]; \}\>
 
-Defined in: [transcribeGemini.ts:112](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/transcribeGemini.ts#L112)
+Defined in: [transcribeGemini.ts:121](https://github.com/nshiab/journalism-ai/blob/v4.0.1/src/ai/transcribeGemini.ts#L121)
 
 Transcribes a WAV, MP3, M4A, FLAC, AAC or OGG recording with Gemini.
 Set `AI_TRANSCRIPTION_MODEL` or pass `model` to select a model that supports
@@ -1047,6 +1047,12 @@ Empty transcripts, incomplete responses and missing word timings throw.
 Each word has `text`, `start` and `end` in seconds from the start of
 the recording. Check quotes, names and figures against the audio. Even a
 complete response can omit speech.
+
+Set `diarization: true` to add a `speaker` label such as `"spk:0"` to each
+word. Labels distinguish voices within one recording. Speaker diarization
+works best for audio under 15 minutes. Longer recordings can lose speech
+or return inaccurate timestamps without an error. If Gemini omits a
+requested speaker label, the function throws.
 
 Transcripts are cached in `.journalism-cache` by local file content or
 Cloud Storage URI. Replacing a remote object at the same URI can return an
@@ -1091,6 +1097,12 @@ Cache transcripts locally. Defaults to `true`.
 
 Path to a service account JSON file or an object with `email` and `privateKey`. Cannot be combined with `apiKey` or `vertex: false`.
 
+###### diarization?
+
+`boolean`
+
+Add a speaker label to each word. Defaults to `false`.
+
 ###### location?
 
 `string`
@@ -1119,8 +1131,8 @@ Use Vertex AI. Providing service account credentials enables Vertex AI.
 
 `Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `durationMs`: `number`; `estimatedCost`: `number` \| `null`; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number` \| `null`; `promptTokenCount`: `number` \| `null`; `text`: `string`; `totalTokens`: `number` \| `null`; `words`: `object`[]; \}\>
 
-Transcript, timed words, model, cache status, request duration in
-milliseconds, token counts and estimated USD cost when available.
+Transcript, timed words with optional speaker labels, model, cache status,
+request duration in milliseconds, token counts and estimated USD cost when available.
 
 #### Examples
 
@@ -1132,8 +1144,9 @@ console.log(result.text, result.words);
 ```ts
 const result = await transcribeGemini("gs://investigation/interview.wav", {
   vertex: true,
+  diarization: true,
 });
-console.log(result.text);
+console.log(result.words);
 ```
 
 ***
