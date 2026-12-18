@@ -45,7 +45,7 @@ function mockGemini(payload: unknown = geminiPayload, status = 200) {
   return requests;
 }
 
-function fakeOllama(content: string | (() => string), requests: unknown[]) {
+function fakeOllama(content: string | (() => string), requests: unknown[], doneReason = "stop") {
   return new Ollama({
     host: "http://offline.example:11434",
     fetch: (_input, init) => {
@@ -59,6 +59,7 @@ function fakeOllama(content: string | (() => string), requests: unknown[]) {
             content: typeof content === "string" ? content : content(),
             thinking: "thought",
           },
+          done_reason: doneReason,
           prompt_eval_count: 2,
           eval_count: 3,
         }),
@@ -206,6 +207,53 @@ test("Gemini appends local and GCS files in input order and merges SDK overrides
   expect(requests[0]).not.toHaveProperty("generationConfig.thinkingConfig");
   expect(result.thinkingLevel).toBeNull();
 });
+
+test("Gemini sends the image MIME type for screenshots and WebP files", async () => {
+  const requests = mockGemini();
+  writeFileSync("screen.PNG", "image");
+  await askGemini("extract", {
+    ...geminiOptions,
+    files: [
+      { path: "screen.PNG", type: "image" },
+      { path: "https://example.org/photo.webp?width=1", type: "image" },
+    ],
+  });
+  expect(requests[0]).toMatchObject({
+    contents: [
+      {
+        parts: [
+          { text: "extract" },
+          { inlineData: { mimeType: "image/png" } },
+          { fileData: { mimeType: "image/webp" } },
+        ],
+      },
+    ],
+  });
+});
+
+test.each(["Gemini", "Ollama"])(
+  "%s rejects token-limited answers before processing or caching",
+  async (provider) => {
+    const requests =
+      provider === "Gemini"
+        ? mockGemini({
+            candidates: [{ ...geminiPayload.candidates[0], finishReason: "MAX_TOKENS" }],
+          })
+        : [];
+    const ollama = fakeOllama('{"value":7}', requests, "length");
+    const processResponse = vi.fn();
+    for (let i = 0; i < 2; i++) {
+      const prompt = "extract without truncation";
+      const result =
+        provider === "Gemini"
+          ? askGemini(prompt, { ...geminiOptions, cache: true, processResponse })
+          : askOllama(prompt, { model: "test", ollama, cache: true, processResponse });
+      await expect(result).rejects.toThrow(/truncated/i);
+    }
+    expect(processResponse).not.toHaveBeenCalled();
+    expect(requests).toHaveLength(2);
+  },
+);
 
 test("Gemini propagates provider errors without caching a failed request", async () => {
   const requests = mockGemini(

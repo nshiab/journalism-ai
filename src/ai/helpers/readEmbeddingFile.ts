@@ -1,3 +1,4 @@
+import { imageMimeTypes } from "./imageMimeTypes.ts";
 import { readFile } from "node:fs/promises";
 import { extname } from "node:path";
 import { z } from "zod";
@@ -16,15 +17,8 @@ const fileOptions = z.discriminatedUnion("type", [
   }),
 ]);
 
-const mimeTypes: Record<string, string> = {
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".png": "image/png",
-  ".webp": "image/webp",
-  ".bmp": "image/bmp",
-  ".heic": "image/heic",
-  ".heif": "image/heif",
-  ".avif": "image/avif",
+const mimeTypes: Record<string, string | undefined> = {
+  ...imageMimeTypes,
   ".mp3": "audio/mp3",
   ".wav": "audio/wav",
   ".mpeg": "video/mpeg",

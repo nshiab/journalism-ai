@@ -29,6 +29,7 @@ type OllamaDetailedResponse = Awaited<ReturnType<typeof askOllama>>;
 
 /**
  * Interacts with a local Ollama model to perform a wide range of tasks.
+ * Throws if Ollama reports that the response reached the token limit.
  *
  * Ollama must be running on the machine. Set the `AI_MODEL` environment
  * variable or pass `model` directly.
@@ -248,6 +249,10 @@ export default async function askOllama(
       const { result, durationMs } = await dispatchRequest(options.beforeRequest, () =>
         client.chat(request),
       );
+
+      if (result.done_reason === "length") {
+        throw new Error("Ollama truncated the response at the token limit (length).");
+      }
 
       const promptTokenCount = result.prompt_eval_count ?? 0;
       const outputTokenCount = result.eval_count ?? 0;

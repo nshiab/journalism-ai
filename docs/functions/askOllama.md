@@ -8,9 +8,10 @@
 
 > **askOllama**\<`TResponse`\>(`prompt`, `options?`): `Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `contextWindow`: `number` \| `null`; `durationMs`: `number`; `files`: `object`[]; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number`; `prompt`: `string`; `promptTokenCount`: `number`; `response`: `TResponse`; `systemPrompt`: `string` \| `null`; `temperature`: `number`; `thinkingLevel`: `boolean` \| `"low"` \| `"medium"` \| `"high"` \| `null`; `thoughts`: `string` \| `null`; `tokensPerSecond`: `number` \| `null`; `totalTokens`: `number`; \}\>
 
-Defined in: [askOllama.ts:118](https://github.com/nshiab/journalism-ai/blob/v4.0.3/src/ai/askOllama.ts#L118)
+Defined in: [askOllama.ts:119](https://github.com/nshiab/journalism-ai/blob/v4.0.3/src/ai/askOllama.ts#L119)
 
 Interacts with a local Ollama model to perform a wide range of tasks.
+Throws if Ollama reports that the response reached the token limit.
 
 Ollama must be running on the machine. Set the `AI_MODEL` environment
 variable or pass `model` directly.

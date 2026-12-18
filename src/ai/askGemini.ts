@@ -1,5 +1,7 @@
 import { geminiCachedResponse } from "./helpers/cachedResponse.ts";
 import { readFileSync } from "node:fs";
+import { extname } from "node:path";
+import { imageMimeTypes } from "./helpers/imageMimeTypes.ts";
 import process from "node:process";
 import {
   type ContentListUnion,
@@ -43,6 +45,7 @@ export type AskGeminiOptions<ResponseValue = unknown> = NonNullable<
 /**
  * Interacts with Google's Gemini models to perform a wide range of tasks,
  * from answering questions to analyzing multimedia content.
+ * Throws if Gemini reports that the response reached the output token limit.
  *
  * **Authentication**: set `AI_KEY` (API key) or `AI_PROJECT` + `AI_LOCATION`
  * (Vertex AI) environment variables, or pass credentials directly via options.
@@ -378,7 +381,11 @@ export default async function askGemini(
   contents.push(prompt);
 
   for (const { path, type, videoMetadata } of options.files ?? []) {
-    const mimeType = mimeTypes[type];
+    const filename = URL.parse(path)?.pathname ?? path;
+    const mimeType =
+      type === "image"
+        ? (imageMimeTypes[extname(filename).toLowerCase()] ?? mimeTypes.image)
+        : mimeTypes[type];
     const metadata = type === "video" && videoMetadata ? { videoMetadata } : {};
     if (path.startsWith("gs://") || /^https?:\/\//i.test(path)) {
       contents.push({ fileData: { fileUri: path, mimeType }, ...metadata });
@@ -479,6 +486,10 @@ export default async function askGemini(
       const { result, durationMs } = await dispatchRequest(options.beforeRequest, () =>
         client.models.generateContent(request),
       );
+
+      if (result.candidates?.[0]?.finishReason === "MAX_TOKENS") {
+        throw new Error("Gemini truncated the response at the output token limit (MAX_TOKENS).");
+      }
 
       let thoughts: string | null = null;
       let returnedResponse = "";
