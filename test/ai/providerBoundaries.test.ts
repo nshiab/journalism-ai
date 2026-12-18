@@ -45,7 +45,7 @@ function mockGemini(payload: unknown = geminiPayload, status = 200) {
   return requests;
 }
 
-function fakeOllama(content: string | (() => string), requests: unknown[]) {
+function fakeOllama(content: string | (() => string), requests: unknown[], doneReason = "stop") {
   return new Ollama({
     host: "http://offline.example:11434",
     fetch: (_input, init) => {
@@ -59,6 +59,7 @@ function fakeOllama(content: string | (() => string), requests: unknown[]) {
             content: typeof content === "string" ? content : content(),
             thinking: "thought",
           },
+          done_reason: doneReason,
           prompt_eval_count: 2,
           eval_count: 3,
         }),
@@ -207,6 +208,66 @@ test("Gemini appends local and GCS files in input order and merges SDK overrides
   expect(result.thinkingLevel).toBeNull();
 });
 
+test("Gemini uses the file extension for MIME hints and forwards unknown formats", async () => {
+  const requests = mockGemini();
+  writeFileSync("screen.PNG", "image");
+  writeFileSync("speech.WAV", "audio");
+  writeFileSync("scan.unknown", "scan");
+  await askGemini("extract", {
+    ...geminiOptions,
+    files: [
+      { path: "screen.PNG", type: "image" },
+      { path: "https://example.org/photo.webp?width=1", type: "image" },
+      { path: "speech.WAV", type: "audio" },
+      { path: "gs://bucket/clip.mov", type: "video" },
+      { path: "scan.unknown", type: "image" },
+    ],
+  });
+  expect(requests[0]).toMatchObject({
+    contents: [
+      {
+        parts: [
+          { text: "extract" },
+          { inlineData: { mimeType: "image/png" } },
+          { fileData: { mimeType: "image/webp" } },
+          { inlineData: { mimeType: "audio/wav" } },
+          { fileData: { mimeType: "video/quicktime" } },
+          {
+            inlineData: {
+              mimeType: "application/octet-stream",
+              data: Buffer.from("scan").toString("base64"),
+            },
+          },
+        ],
+      },
+    ],
+  });
+});
+
+test.each(["Gemini", "Ollama"])(
+  "%s rejects token-limited answers before processing or caching",
+  async (provider) => {
+    const requests =
+      provider === "Gemini"
+        ? mockGemini({
+            candidates: [{ ...geminiPayload.candidates[0], finishReason: "MAX_TOKENS" }],
+          })
+        : [];
+    const ollama = fakeOllama('{"value":7}', requests, "length");
+    const processResponse = vi.fn();
+    for (let i = 0; i < 2; i++) {
+      const prompt = "extract without truncation";
+      const result =
+        provider === "Gemini"
+          ? askGemini(prompt, { ...geminiOptions, cache: true, processResponse })
+          : askOllama(prompt, { model: "test", ollama, cache: true, processResponse });
+      await expect(result).rejects.toThrow(/truncated/i);
+    }
+    expect(processResponse).not.toHaveBeenCalled();
+    expect(requests).toHaveLength(2);
+  },
+);
+
 test("Gemini propagates provider errors without caching a failed request", async () => {
   const requests = mockGemini(
     { error: { code: 400, message: "thinking level is unsupported", status: "INVALID_ARGUMENT" } },
@@ -349,6 +410,67 @@ test("Gemini pool retries a failed callback with a fresh model response", async 
   expect(requests).toHaveLength(2);
 });
 
+test("raw message overrides cannot silently discard attachments", async () => {
+  const files = [{ path: "report.pdf", type: "pdf" }] satisfies NonNullable<
+    Parameters<typeof askOllama>[1]
+  >["files"];
+  const beforeRequest = vi.fn();
+  await expect(
+    askOllama("read", { model: "test", files, beforeRequest, ollamaParameters: { messages: [] } }),
+  ).rejects.toThrow("ollamaParameters.messages");
+  await expect(
+    askGemini("read", {
+      ...geminiOptions,
+      files,
+      beforeRequest,
+      geminiParameters: { contents: "replacement" },
+    }),
+  ).rejects.toThrow("geminiParameters.contents");
+  expect(beforeRequest).not.toHaveBeenCalled();
+});
+
+test("Ollama sends binary files in order and caches the complete request", async () => {
+  const requests: unknown[] = [];
+  const options = { model: "test-model", ollama: fakeOllama("answer", requests) };
+  const files = [
+    { path: "report.pdf", type: "pdf" },
+    { path: "clip.mp4", type: "video" },
+    { path: "audio.wav", type: "audio" },
+  ] satisfies NonNullable<Parameters<typeof askOllama>[1]>["files"];
+  for (const { path, type } of files) writeFileSync(path, type);
+  await askOllama("read", options);
+  await askOllama("read", { ...options, files });
+  expect(requests[1]).toMatchObject({
+    messages: [{ images: files.map(({ type }) => Buffer.from(type).toString("base64")) }],
+  });
+  expect(await askOllama("read", { ...options, files })).toMatchObject({ files, fromCache: true });
+  writeFileSync("new-location.pdf", "pdf");
+  const moved = files.map((file) =>
+    file.type === "pdf" ? { ...file, path: "new-location.pdf" } : file,
+  );
+  expect(await askOllama("read", { ...options, files: moved })).toMatchObject({
+    files: moved,
+    fromCache: true,
+  });
+  writeFileSync("report.pdf", "edited");
+  expect((await askOllama("read", { ...options, files })).fromCache).toBe(false);
+  expect(requests).toHaveLength(3);
+});
+
+test("Ollama reports its own attachment errors and failed requests are retried", async () => {
+  const fetch = vi.fn(async () =>
+    Response.json({ error: "Model rejected this file" }, { status: 400 }),
+  );
+  const ollama = new Ollama({ host: "http://offline.example:11434", fetch });
+  writeFileSync("report.pdf", "%PDF");
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await expect(
+      askOllama("extract", { model: "test", ollama, files: [{ path: "report.pdf", type: "pdf" }] }),
+    ).rejects.toThrow("Model rejected this file");
+  }
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+
 test("Ollama retains file order, reasoning, context, SDK overrides, and processor inference", async () => {
   const requests: unknown[] = [];
   writeFileSync("ollama-article.txt", "article text");
@@ -379,6 +501,8 @@ test("Ollama retains file order, reasoning, context, SDK overrides, and processo
   });
   expect(requests[0]).toMatchObject({
     stream: false,
+    truncate: false,
+    shift: false,
     think: "low",
     keep_alive: "5m",
     options: { temperature: 0.3, num_ctx: 8192 },

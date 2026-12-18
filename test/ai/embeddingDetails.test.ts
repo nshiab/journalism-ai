@@ -75,24 +75,14 @@ test("Vertex sends the bucket URI and clip directly and preserves the original u
   expect(requests).toHaveLength(4);
 });
 
-test.each([true, false])(
-  "Developer API rejects bucket files before pacing or dispatch with cache=%s",
-  async (cache) => {
-    const requests = mockGoogle();
-    const beforeRequest = vi.fn();
-    await expect(
-      getGeminiEmbedding("gs://investigation/report.pdf", {
-        apiKey,
-        model,
-        cache,
-        beforeRequest,
-        file: { type: "pdf" },
-      }),
-    ).rejects.toThrow("Cloud Storage (gs://) files require Vertex AI");
-    expect(beforeRequest).not.toHaveBeenCalled();
-    expect(requests).toHaveLength(0);
-  },
-);
+test("Developer API receives the bucket URI when a file option is set", async () => {
+  const requests = mockGoogle({ embeddings: [{ values: [1] }] });
+  const fileUri = "gs://investigation/report.pdf";
+  await getGeminiEmbedding(fileUri, { apiKey, model, file: { type: "pdf" } });
+  expect(requests[0].body).toMatchObject({
+    requests: [{ content: { parts: [{ fileData: { fileUri, mimeType: "application/pdf" } }] } }],
+  });
+});
 
 test("Developer API treats a bucket URI without a file option as text and preserves missing usage", async () => {
   const requests = mockGoogle({ embeddings: [{ values: [1] }] });

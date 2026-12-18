@@ -1,9 +1,10 @@
+import { readFile } from "node:fs/promises";
 import { extname } from "node:path";
 import { z } from "zod";
 import { dispatchRequest } from "./helpers/cache.ts";
+import getFileMimeType from "./helpers/getFileMimeType.ts";
 import getOllamaEndpoint from "./helpers/getOllamaEndpoint.ts";
 import {
-  readRecording,
   requestTranscription,
   timedText,
   transcription,
@@ -25,7 +26,7 @@ const responseSchema = z.object({
 });
 
 /**
- * Transcribes a local WAV recording with Ollama's `/v1/audio/transcriptions`
+ * Transcribes a local recording with Ollama's `/v1/audio/transcriptions`
  * endpoint. Choose an audio-capable model.
  *
  * Pass `ollama: { host, headers }` for a custom server. The Ollama SDK lacks
@@ -52,7 +53,7 @@ const responseSchema = z.object({
  * console.log(result.text, result.segments);
  * ```
  *
- * @param recording - Local WAV file path.
+ * @param recording - Local recording path.
  * @param options.model - Transcription model. Defaults to `AI_TRANSCRIPTION_MODEL`.
  * @param options.ollama - Custom Ollama server settings. Defaults to the local server.
  * @param options.cache - Cache transcripts locally. Defaults to `true`.
@@ -86,10 +87,8 @@ export default async function transcribeOllama(
 }> {
   const model = transcriptionModel(options.model);
   const { beforeRequest, cache, ollama } = options;
-  if (recording.startsWith("gs://") || extname(recording).toLowerCase() !== ".wav") {
-    throw new Error(
-      "Ollama transcription requires a local WAV file. Extract or convert the audio first.",
-    );
+  if (recording.startsWith("gs://")) {
+    throw new Error("Ollama transcription requires a local file.");
   }
   if (ollama !== undefined && !ollama?.host) {
     throw new Error("Specify ollama.host when configuring a custom transcription server.");
@@ -107,20 +106,22 @@ export default async function transcribeOllama(
   const endpoint = host.href.replace(/\/$/, "") + "/v1/audio/transcriptions";
   const headers = new Headers(ollama?.headers);
   headers.delete("Content-Type");
-  const audio = await readRecording(recording);
+  const audio = await readFile(recording);
   const identity = {
     backend: "ollama",
     model,
     endpoint,
     headers: [...headers],
     format: "verbose_json",
+    filename: "recording" + extname(recording),
+    mimeType: getFileMimeType(recording),
   };
 
   return requestTranscription(audio, identity, cache, resultSchema, async () => {
     const body = new FormData();
     body.set("model", model);
     body.set("response_format", identity.format);
-    body.set("file", new Blob([audio], { type: "audio/wav" }), "recording.wav");
+    body.set("file", new Blob([audio], { type: identity.mimeType }), identity.filename);
 
     const { result, durationMs } = await dispatchRequest(beforeRequest, async () => {
       const response = await fetch(endpoint, { method: "POST", headers, body, redirect: "error" });

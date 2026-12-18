@@ -72,19 +72,17 @@ test("Ollama receives the original MP3 bytes and reports the decoder error", asy
 });
 
 test.each(["video", "pdf"] satisfies ("video" | "pdf")[])(
-  "Ollama rejects %s before reading files, pacing or dispatch",
+  "Ollama receives the %s bytes and returns its own format error",
   async (type) => {
-    const beforeRequest = vi.fn(() => {
-      throw new Error("Unexpected Ollama dispatch");
-    });
-    const embed = vi.fn(async () => ({ embeddings: [[1]] }));
-    const ollama = { embeddingEndpoint: "http://example.test", embed };
-    const options = { model, file: { type }, beforeRequest, ollama };
-    await expect(
-      Reflect.apply(getOllamaEmbedding, undefined, ["missing", options]),
-    ).rejects.toThrow(new RegExp("Ollama.*" + type, "i"));
-    expect(beforeRequest).not.toHaveBeenCalled();
-    expect(embed).not.toHaveBeenCalled();
+    const path = type === "video" ? "clip.mp4" : "report.pdf";
+    writeFileSync(path, data);
+    const error = `Unsupported ${type} input for this model`;
+    const { requests, fetch } = recordRequests({ error }, 400);
+    const ollama = new Ollama({ host: "http://example.test:11434", fetch });
+    await expect(getOllamaEmbedding(path, { model, file: { type }, ollama })).rejects.toThrow(
+      error,
+    );
+    expect(requests).toMatchObject([{ input: { [type]: encoded }, truncate: false }]);
   },
 );
 
@@ -104,15 +102,16 @@ test("file selection and read errors precede the request hook", async () => {
       getGeminiEmbedding("missing", Object.assign({}, options, { file })),
     ).rejects.toThrow(/file|videoMetadata/i);
   }
+  const file = { type: "video", videoMetadata: { startOffset: "5s" } };
+  await expect(
+    Reflect.apply(getOllamaEmbedding, undefined, ["missing", { model, beforeRequest, file }]),
+  ).rejects.toThrow(/videoMetadata/);
   await expect(
     getGeminiEmbedding("missing", { ...options, file: { type: "text" } }),
   ).rejects.toThrow(/ENOENT/);
   await expect(getGeminiEmbedding(".", { ...options, file: { type: "text" } })).rejects.toThrow(
     /EISDIR/,
   );
-  await expect(
-    getGeminiEmbedding("bad.png", { ...options, file: { type: "audio" } }),
-  ).rejects.toThrow(/audio/);
   expect(beforeRequest).not.toHaveBeenCalled();
 });
 
@@ -142,7 +141,10 @@ test.each([false, true])(
     const cases: [string, NonNullable<GeminiOptions["file"]>, string][] = [
       ["photo.PNG", { type: "image" }, "image/png"],
       ["photo.jpg", { type: "image" }, "image/jpeg"],
-      ["speech.mp3", { type: "audio" }, "audio/mp3"],
+      ["speech.mp3", { type: "audio" }, "audio/mpeg"],
+      ["recording.m4a", { type: "audio" }, "audio/mp4"],
+      ["recording", { type: "audio" }, "application/octet-stream"],
+      ["mismatch.png", { type: "audio" }, "image/png"],
       ["tone.wav", { type: "audio" }, "audio/wav"],
       ["document.pdf", { type: "pdf" }, "application/pdf"],
       ["clip.mp4", { type: "video", videoMetadata }, "video/mp4"],
@@ -164,21 +166,30 @@ test.each([false, true])(
   },
 );
 
-test("Vertex preserves unrelated invalid argument errors", async () => {
+test("Vertex receives unknown file formats and invalid sampling rates and returns its own error", async () => {
   const message = "The provided video format is unsupported";
-  const { fetch } = recordRequests(
+  const { requests, fetch } = recordRequests(
     { error: { code: 400, message, status: "INVALID_ARGUMENT" } },
     400,
   );
   vi.stubGlobal("fetch", fetch);
+  const fileUri = "gs://bucket/video.unknown";
+  const videoMetadata = { fps: 0 };
   await expect(
-    getGeminiEmbedding("gs://bucket/video.mp4", {
+    getGeminiEmbedding(fileUri, {
       model,
       vertex: true,
       apiKey: "test",
-      file: { type: "video" },
+      file: { type: "video", videoMetadata },
     }),
   ).rejects.toThrow(message);
+  expect(requests).toMatchObject([
+    {
+      content: {
+        parts: [{ fileData: { fileUri, mimeType: "application/octet-stream" }, videoMetadata }],
+      },
+    },
+  ]);
 });
 
 test("file cache tracks MIME type and clip settings separately from vector identity", async () => {

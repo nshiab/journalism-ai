@@ -8,9 +8,11 @@
 
 > **askOllama**\<`TResponse`\>(`prompt`, `options?`): `Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `contextWindow`: `number` \| `null`; `durationMs`: `number`; `files`: `object`[]; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number`; `prompt`: `string`; `promptTokenCount`: `number`; `response`: `TResponse`; `systemPrompt`: `string` \| `null`; `temperature`: `number`; `thinkingLevel`: `boolean` \| `"low"` \| `"medium"` \| `"high"` \| `null`; `thoughts`: `string` \| `null`; `tokensPerSecond`: `number` \| `null`; `totalTokens`: `number`; \}\>
 
-Defined in: [askOllama.ts:118](https://github.com/nshiab/journalism-ai/blob/v4.0.3/src/ai/askOllama.ts#L118)
+Defined in: [askOllama.ts:122](https://github.com/nshiab/journalism-ai/blob/v4.0.3/src/ai/askOllama.ts#L122)
 
 Interacts with a local Ollama model to perform a wide range of tasks.
+Requests no input truncation or context shifting. Throws if Ollama reports
+that the response reached the token limit.
 
 Ollama must be running on the machine. Set the `AI_MODEL` environment
 variable or pass `model` directly.
@@ -18,8 +20,9 @@ variable or pass `model` directly.
 Pass a custom `Ollama` instance via the `ollama` option to target a
 non-default host.
 
-**File handling**: pass local files via `files: [{ path, type }]`. Only `"image"`
-and `"text"` types are supported for now.
+Pass local files via `files: [{ path, type }]`. Text files become separate
+messages. Binary files go through Ollama's `images` field.
+PDF text is not extracted locally.
 
 `durationMs` measures the original model request. On a cache hit,
 `cacheDurationMs` measures reading and validating the saved response,
@@ -71,7 +74,7 @@ Override the model's context window size.
 
 `object`[]
 
-Files to send alongside the prompt. Only `"image"` and `"text"` types are supported (local paths only; no GCS, audio, video, or PDF). Text files are sent as separate user messages after the prompt; images are sent as attachments to the prompt message.
+Local files to send alongside the prompt. Each entry has a `path` and a `type` (`"image"`, `"video"`, `"audio"`, `"pdf"`, or `"text"`). Omit `ollamaParameters.messages` when using `files`.
 
 #### model?
 

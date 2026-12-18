@@ -56,10 +56,11 @@ for development commands.
 
 > **askGemini**\<`ResponseValue`\>(`prompt`, `options?`): `Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `durationMs`: `number`; `estimatedCost`: `number` \| `null`; `files`: `object`[]; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number`; `prompt`: `string`; `promptTokenCount`: `number`; `response`: `ResponseValue`; `safetyEnabled`: `boolean`; `systemPrompt`: `string` \| `null`; `thinkingLevel`: `"minimal"` \| `"low"` \| `"medium"` \| `"high"` \| `null`; `thoughts`: `string` \| `null`; `thoughtsTokenCount`: `number`; `tokensPerSecond`: `number` \| `null`; `totalTokens`: `number`; `webSearch`: `boolean`; \}\>
 
-Defined in: [askGemini.ts:195](https://github.com/nshiab/journalism-ai/blob/v4.0.3/src/ai/askGemini.ts#L195)
+Defined in: [askGemini.ts:197](https://github.com/nshiab/journalism-ai/blob/v4.0.3/src/ai/askGemini.ts#L197)
 
 Interacts with Google's Gemini models to perform a wide range of tasks,
 from answering questions to analyzing multimedia content.
+Throws if Gemini reports that the response reached the output token limit.
 
 **Authentication**: set `AI_KEY` (API key) or `AI_PROJECT` + `AI_LOCATION`
 (Vertex AI) environment variables, or pass credentials directly via options.
@@ -145,7 +146,7 @@ Cannot be combined with `apiKey` or `vertex: false`.
 
 `object`[]
 
-Files to send alongside the prompt, in order. Each entry has a `path` (local path, `gs://` URI, or HTTP(S) URL) and a `type` (`"image"`, `"video"`, `"audio"`, `"pdf"`, or `"text"`). For YouTube URLs and other video files, you can set `videoMetadata` with `startOffset`, `endOffset`, and `fps`. All files are appended as separate content parts after the prompt.
+Files to send alongside the prompt, in order. Each entry has a `path` (local path, `gs://` URI, or HTTP(S) URL) and a `type` (`"image"`, `"video"`, `"audio"`, `"pdf"`, or `"text"`). For YouTube URLs and other video files, you can set `videoMetadata` with `startOffset`, `endOffset`, and `fps`. All files are appended as separate content parts after the prompt. Omit `geminiParameters.contents` when using `files`.
 
 ###### geminiParameters?
 
@@ -497,9 +498,11 @@ for (const r of results) {
 
 > **askOllama**\<`TResponse`\>(`prompt`, `options?`): `Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `contextWindow`: `number` \| `null`; `durationMs`: `number`; `files`: `object`[]; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number`; `prompt`: `string`; `promptTokenCount`: `number`; `response`: `TResponse`; `systemPrompt`: `string` \| `null`; `temperature`: `number`; `thinkingLevel`: `boolean` \| `"low"` \| `"medium"` \| `"high"` \| `null`; `thoughts`: `string` \| `null`; `tokensPerSecond`: `number` \| `null`; `totalTokens`: `number`; \}\>
 
-Defined in: [askOllama.ts:118](https://github.com/nshiab/journalism-ai/blob/v4.0.3/src/ai/askOllama.ts#L118)
+Defined in: [askOllama.ts:122](https://github.com/nshiab/journalism-ai/blob/v4.0.3/src/ai/askOllama.ts#L122)
 
 Interacts with a local Ollama model to perform a wide range of tasks.
+Requests no input truncation or context shifting. Throws if Ollama reports
+that the response reached the token limit.
 
 Ollama must be running on the machine. Set the `AI_MODEL` environment
 variable or pass `model` directly.
@@ -507,8 +510,9 @@ variable or pass `model` directly.
 Pass a custom `Ollama` instance via the `ollama` option to target a
 non-default host.
 
-**File handling**: pass local files via `files: [{ path, type }]`. Only `"image"`
-and `"text"` types are supported for now.
+Pass local files via `files: [{ path, type }]`. Text files become separate
+messages. Binary files go through Ollama's `images` field.
+PDF text is not extracted locally.
 
 `durationMs` measures the original model request. On a cache hit,
 `cacheDurationMs` measures reading and validating the saved response,
@@ -560,7 +564,7 @@ Override the model's context window size.
 
 `object`[]
 
-Files to send alongside the prompt. Only `"image"` and `"text"` types are supported (local paths only; no GCS, audio, video, or PDF). Text files are sent as separate user messages after the prompt; images are sent as attachments to the prompt message.
+Local files to send alongside the prompt. Each entry has a `path` and a `type` (`"image"`, `"video"`, `"audio"`, `"pdf"`, or `"text"`). Omit `ollamaParameters.messages` when using `files`.
 
 ###### model?
 
@@ -769,7 +773,7 @@ const identity = getEmbeddingIdentity({
 
 > **getGeminiEmbedding**(`input`, `options?`): `Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `durationMs`: `number` \| `null`; `embedding`: `number`[]; `estimatedCost`: `number` \| `null`; `fromCache`: `boolean`; `model`: `string`; `promptTokenCount`: `number` \| `null`; `totalTokens`: `number` \| `null`; \}\>
 
-Defined in: [getGeminiEmbedding.ts:77](https://github.com/nshiab/journalism-ai/blob/v4.0.3/src/ai/getGeminiEmbedding.ts#L77)
+Defined in: [getGeminiEmbedding.ts:75](https://github.com/nshiab/journalism-ai/blob/v4.0.3/src/ai/getGeminiEmbedding.ts#L75)
 
 Gets one embedding for text or a file with the Gemini Developer API or
 Google Cloud Agent Platform (Vertex AI).
@@ -779,10 +783,8 @@ Set `AI_KEY` for the Developer API or `AI_PROJECT` and
 by default. Pass `vertex: false` to select the Developer API, or `vertex: true`
 with an explicit API key for Vertex Express Mode.
 
-Set `file.type` explicitly. Local text is read as UTF-8. Use a
-matching extension for images, audio and videos. Supported formats depend on
-the model. Cloud Storage files (`gs://`) require Vertex AI. Use a local file
-with the Gemini Developer API.
+Set `file.type` explicitly. Local text is read as UTF-8. Image, audio and
+video MIME types are inferred from the extension.
 
 Vertex AI requests always disable automatic truncation. Split long documents
 or recordings into smaller parts and embed each part separately. If Vertex AI
@@ -811,7 +813,7 @@ Fresh requests return `null` for `cacheDurationMs`.
 
 `string`
 
-Text, a local file path or a Cloud Storage URI (Vertex AI only).
+Text, a local file path or a Cloud Storage URI.
 
 ##### options?
 
@@ -921,13 +923,12 @@ console.log(clip.embedding);
 
 > **getOllamaEmbedding**(`input`, `options?`): `Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `durationMs`: `number` \| `null`; `embedding`: `number`[]; `fromCache`: `boolean`; `model`: `string`; `promptTokenCount`: `number` \| `null`; `totalTokens`: `number` \| `null`; \}\>
 
-Defined in: [getOllamaEmbedding.ts:47](https://github.com/nshiab/journalism-ai/blob/v4.0.3/src/ai/getOllamaEmbedding.ts#L47)
+Defined in: [getOllamaEmbedding.ts:46](https://github.com/nshiab/journalism-ai/blob/v4.0.3/src/ai/getOllamaEmbedding.ts#L46)
 
 Gets one embedding for text or a local file using Ollama.
 
-Set `file.type` to read UTF-8 text, an image or audio. Media is passed to
-the model without conversion. Supported formats depend on your model and
-Ollama version. PDFs and videos are rejected before sending a request.
+Set `file.type` to read a local file. Text is read as UTF-8. Other files
+are sent to Ollama without conversion.
 
 Automatic truncation is always disabled. Ollama rejects inputs that exceed
 the context window. Split long documents or recordings into smaller parts
@@ -973,13 +974,13 @@ Number of tokens in the context window. Defaults to Ollama's setting.
 
 ###### file?
 
-\{ `type`: `"image"` \| `"audio"` \| `"text"`; `videoMetadata?`: `undefined`; \}
+\{ `type`: `"image"` \| `"video"` \| `"audio"` \| `"pdf"` \| `"text"`; `videoMetadata?`: `undefined`; \}
 
 Read a local file of this type.
 
 ###### file.type
 
-`"image"` \| `"audio"` \| `"text"`
+`"image"` \| `"video"` \| `"audio"` \| `"pdf"` \| `"text"`
 
 ###### file.videoMetadata?
 
@@ -1038,9 +1039,9 @@ console.log(photo.embedding);
 
 > **transcribeGemini**(`recording`, `options?`): `Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `durationMs`: `number`; `estimatedCost`: `number` \| `null`; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number` \| `null`; `promptTokenCount`: `number` \| `null`; `text`: `string`; `totalTokens`: `number` \| `null`; `words`: `object`[]; \}\>
 
-Defined in: [transcribeGemini.ts:119](https://github.com/nshiab/journalism-ai/blob/v4.0.3/src/ai/transcribeGemini.ts#L119)
+Defined in: [transcribeGemini.ts:110](https://github.com/nshiab/journalism-ai/blob/v4.0.3/src/ai/transcribeGemini.ts#L110)
 
-Transcribes a WAV, MP3, M4A, FLAC, AAC or OGG recording with Gemini.
+Transcribes a recording with Gemini.
 Local files are sent inline.
 Set `AI_TRANSCRIPTION_MODEL` or pass `model` to select a model that supports
 verbatim transcription with word timestamps.
@@ -1075,7 +1076,7 @@ Fresh requests return `null` for `cacheDurationMs`.
 
 `string`
 
-Local audio file path or Cloud Storage URI (Vertex AI only).
+Local recording path or Cloud Storage URI (`gs://`).
 
 ##### options?
 
@@ -1161,9 +1162,9 @@ console.log(result.words);
 
 > **transcribeOllama**(`recording`, `options?`): `Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `durationMs`: `number`; `durationSeconds`: `number`; `fromCache`: `boolean`; `model`: `string`; `segments`: `object`[]; `text`: `string`; \}\>
 
-Defined in: [transcribeOllama.ts:65](https://github.com/nshiab/journalism-ai/blob/v4.0.3/src/ai/transcribeOllama.ts#L65)
+Defined in: [transcribeOllama.ts:66](https://github.com/nshiab/journalism-ai/blob/v4.0.3/src/ai/transcribeOllama.ts#L66)
 
-Transcribes a local WAV recording with Ollama's `/v1/audio/transcriptions`
+Transcribes a local recording with Ollama's `/v1/audio/transcriptions`
 endpoint. Choose an audio-capable model.
 
 Pass `ollama: { host, headers }` for a custom server. The Ollama SDK lacks
@@ -1188,7 +1189,7 @@ Fresh requests return `null` for `cacheDurationMs`.
 
 `string`
 
-Local WAV file path.
+Local recording path.
 
 ##### options?
 

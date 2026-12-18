@@ -48,7 +48,10 @@ test("files need an explicit type and only Gemini videos accept metadata", () =>
   expectTypeOf<{
     file: { type: "video"; videoMetadata: { fps: number } };
   }>().toExtend<GeminiOptions>();
-  expectTypeOf<{ file: { type: "video" } }>().not.toExtend<OllamaOptions>();
-  expectTypeOf<{ file: { type: "pdf" } }>().not.toExtend<OllamaOptions>();
+  expectTypeOf<{
+    file: { type: "video"; videoMetadata: { fps: number } };
+  }>().not.toExtend<OllamaOptions>();
+  expectTypeOf<{ file: { type: "video" } }>().toExtend<OllamaOptions>();
+  expectTypeOf<{ file: { type: "pdf" } }>().toExtend<OllamaOptions>();
   expectTypeOf<{ file: { type: "audio" } }>().toExtend<OllamaOptions>();
 });

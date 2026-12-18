@@ -15,10 +15,8 @@ import scheduledGeminiHttpOptions from "./helpers/scheduledGeminiHttpOptions.ts"
  * by default. Pass `vertex: false` to select the Developer API, or `vertex: true`
  * with an explicit API key for Vertex Express Mode.
  *
- * Set `file.type` explicitly. Local text is read as UTF-8. Use a
- * matching extension for images, audio and videos. Supported formats depend on
- * the model. Cloud Storage files (`gs://`) require Vertex AI. Use a local file
- * with the Gemini Developer API.
+ * Set `file.type` explicitly. Local text is read as UTF-8. Image, audio and
+ * video MIME types are inferred from the extension.
  *
  * Vertex AI requests always disable automatic truncation. Split long documents
  * or recordings into smaller parts and embed each part separately. If Vertex AI
@@ -69,7 +67,7 @@ import scheduledGeminiHttpOptions from "./helpers/scheduledGeminiHttpOptions.ts"
  * });
  * console.log(clip.embedding);
  * ```
- * @param input Text, a local file path or a Cloud Storage URI (Vertex AI only).
+ * @param input Text, a local file path or a Cloud Storage URI.
  * @param options Model, authentication, file and request settings.
  * @returns The vector, model, cache status, timing, token counts and estimated USD cost.
  * @category AI

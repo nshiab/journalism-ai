@@ -8,7 +8,7 @@
 
 > **getGeminiEmbedding**(`input`, `options?`): `Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `durationMs`: `number` \| `null`; `embedding`: `number`[]; `estimatedCost`: `number` \| `null`; `fromCache`: `boolean`; `model`: `string`; `promptTokenCount`: `number` \| `null`; `totalTokens`: `number` \| `null`; \}\>
 
-Defined in: [getGeminiEmbedding.ts:77](https://github.com/nshiab/journalism-ai/blob/v4.0.3/src/ai/getGeminiEmbedding.ts#L77)
+Defined in: [getGeminiEmbedding.ts:75](https://github.com/nshiab/journalism-ai/blob/v4.0.3/src/ai/getGeminiEmbedding.ts#L75)
 
 Gets one embedding for text or a file with the Gemini Developer API or
 Google Cloud Agent Platform (Vertex AI).
@@ -18,10 +18,8 @@ Set `AI_KEY` for the Developer API or `AI_PROJECT` and
 by default. Pass `vertex: false` to select the Developer API, or `vertex: true`
 with an explicit API key for Vertex Express Mode.
 
-Set `file.type` explicitly. Local text is read as UTF-8. Use a
-matching extension for images, audio and videos. Supported formats depend on
-the model. Cloud Storage files (`gs://`) require Vertex AI. Use a local file
-with the Gemini Developer API.
+Set `file.type` explicitly. Local text is read as UTF-8. Image, audio and
+video MIME types are inferred from the extension.
 
 Vertex AI requests always disable automatic truncation. Split long documents
 or recordings into smaller parts and embed each part separately. If Vertex AI
@@ -50,7 +48,7 @@ Fresh requests return `null` for `cacheDurationMs`.
 
 `string`
 
-Text, a local file path or a Cloud Storage URI (Vertex AI only).
+Text, a local file path or a Cloud Storage URI.
 
 ### options?
 

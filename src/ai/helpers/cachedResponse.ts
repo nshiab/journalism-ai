@@ -32,5 +32,7 @@ export const ollamaCachedResponse = z.looseObject({
   thinkingLevel: z.union([z.boolean(), z.enum(["low", "medium", "high"])]).nullable(),
   contextWindow: z.number().nullable(),
   temperature: z.number(),
-  files: z.array(z.looseObject({ path: z.string(), type: z.enum(["image", "text"]) })),
+  files: z.array(
+    z.looseObject({ path: z.string(), type: z.enum(["image", "video", "audio", "pdf", "text"]) }),
+  ),
 });

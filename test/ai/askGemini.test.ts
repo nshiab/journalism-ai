@@ -139,12 +139,13 @@ test("forwards remote files and per-video metadata and preserves it on cache hit
       assertEquals(cached.fromCache, true);
       assertEquals(cached.files, options.files);
       expect(requestBodies).toHaveLength(1);
+      expect(requestBodies[0]).not.toHaveProperty("contents.0.parts.1.fileData.mimeType");
       expect(requestBodies[0]).toMatchObject({
         contents: [
           {
             parts: [
               { text: "Describe the files." },
-              { fileData: { fileUri: youtube, mimeType: "video/mp4" }, videoMetadata },
+              { fileData: { fileUri: youtube }, videoMetadata },
               { fileData: { fileUri: pdf, mimeType: "application/pdf" } },
               { fileData: { fileUri: remoteText, mimeType: "text/plain" } },
               {

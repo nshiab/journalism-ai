@@ -6,9 +6,8 @@ import { requestEmbedding } from "./helpers/embeddingCache.ts";
 /**
  * Gets one embedding for text or a local file using Ollama.
  *
- * Set `file.type` to read UTF-8 text, an image or audio. Media is passed to
- * the model without conversion. Supported formats depend on your model and
- * Ollama version. PDFs and videos are rejected before sending a request.
+ * Set `file.type` to read a local file. Text is read as UTF-8. Other files
+ * are sent to Ollama without conversion.
  *
  * Automatic truncation is always disabled. Ollama rejects inputs that exceed
  * the context window. Split long documents or recordings into smaller parts
@@ -50,14 +49,20 @@ export default async function getOllamaEmbedding(
     /** Defaults to `AI_EMBEDDINGS_MODEL`. */
     model?: string;
     /** Read a local file of this type. */
-    file?: { type: "text" | "image" | "audio"; videoMetadata?: never };
+    file?: { type: "text" | "image" | "audio" | "video" | "pdf"; videoMetadata?: never };
     /** Custom Ollama client. Defaults to the local Ollama server. */
     ollama?: {
       /** Non-secret endpoint required for custom adapters outside the Ollama SDK. */
       embeddingEndpoint?: string;
       embed(request: {
         model: string;
-        input: string | string[] | { image: string } | { audio: string };
+        input:
+          | string
+          | string[]
+          | { image: string }
+          | { audio: string }
+          | { video: string }
+          | { pdf: string };
         options?: { num_ctx?: number };
       }): Promise<{ embeddings: number[][]; prompt_eval_count?: number; total_duration?: number }>;
     };
@@ -85,12 +90,7 @@ export default async function getOllamaEmbedding(
     const content = file?.bytes?.toString(file.type === "text" ? "utf8" : "base64") ?? input;
     const request = {
       model: identity.model,
-      input:
-        file?.type === "image"
-          ? { image: content }
-          : file?.type === "audio"
-            ? { audio: content }
-            : content,
+      input: mediaInput(file?.type, content),
       truncate: false,
       options: { num_ctx: contextWindow },
     };
@@ -108,4 +108,23 @@ export default async function getOllamaEmbedding(
       totalTokens: promptTokenCount,
     };
   });
+}
+
+function mediaInput(
+  type: "text" | "image" | "audio" | "video" | "pdf" | undefined,
+  content: string,
+) {
+  switch (type) {
+    case undefined:
+    case "text":
+      return content;
+    case "image":
+      return { image: content };
+    case "audio":
+      return { audio: content };
+    case "video":
+      return { video: content };
+    case "pdf":
+      return { pdf: content };
+  }
 }

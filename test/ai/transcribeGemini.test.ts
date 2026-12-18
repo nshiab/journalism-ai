@@ -223,21 +223,47 @@ test("sends a Vertex Cloud Storage reference, and uses null for missing token co
   expect(fetch).toHaveBeenCalledTimes(2);
 });
 
-test("rejects unsupported recordings or credentials before pacing and dispatch", async () => {
+test.each([
+  { path: "video.mp4", data: "clip", mimeType: "video/mp4" },
+  { path: "speech.unknown", data: "audio", mimeType: "application/octet-stream" },
+  { path: "empty.wav", data: "", mimeType: "audio/wav" },
+])("lets Gemini validate $path and propagates its error", async ({ path, data, mimeType }) => {
+  writeFileSync(path, data);
+  fetch.mockResolvedValueOnce(
+    Response.json({ error: { code: 400, message: "Invalid recording" } }, { status: 400 }),
+  );
+  await expect(transcribeGemini(path, options)).rejects.toThrow("Invalid recording");
+  const [, init] = fetch.mock.calls[0];
+  if (typeof init.body !== "string") throw new Error("Expected JSON body");
+  expect(JSON.parse(init.body)).toMatchObject({
+    contents: [
+      { parts: [{ inlineData: { data: Buffer.from(data).toString("base64"), mimeType } }] },
+    ],
+  });
+  expect((await transcribeGemini(path, options)).fromCache).toBe(false);
+});
+
+test("passes Cloud Storage URIs to the Gemini Developer API", async () => {
+  const fileUri = "gs://archive/file.wav";
+  await transcribeGemini(fileUri, { ...options, vertex: false });
+  const [url, init] = fetch.mock.calls[0];
+  expect(url).toContain("/v1beta/models/");
+  if (typeof init.body !== "string") throw new Error("Expected JSON body");
+  expect(JSON.parse(init.body)).toMatchObject({
+    contents: [{ parts: [{ fileData: { fileUri, mimeType: "audio/wav" } }] }],
+  });
+});
+
+test("rejects invalid credentials and unreadable files before pacing and dispatch", async () => {
   const beforeRequest = vi.fn();
   const settings = { ...options, beforeRequest };
-  await expect(transcribeGemini("video.mp4", settings)).rejects.toThrow(/Extract the audio/);
-  await expect(transcribeGemini("gs://archive/file.wav", settings)).rejects.toThrow(
-    /require Vertex/,
-  );
+  await expect(transcribeGemini("missing.wav", settings)).rejects.toThrow(/ENOENT/);
   await expect(
     transcribeGemini(recording, { ...settings, credentials: "keys.json" }),
   ).rejects.toThrow(/cannot be combined/);
   await expect(
     transcribeGemini(recording, { credentials: "keys.json", beforeRequest }),
   ).rejects.toThrow(/project and location/);
-  writeFileSync(recording, "");
-  await expect(transcribeGemini(recording, settings)).rejects.toThrow(/empty/);
   expect(beforeRequest).not.toHaveBeenCalled();
   expect(fetch).not.toHaveBeenCalled();
 });
