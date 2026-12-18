@@ -241,14 +241,13 @@ export default async function askOllama(
           provider: "ollama",
           endpoint: getOllamaEndpoint(client),
           request,
-          files: options.files,
           media: media.map((bytes) => createHash("sha256").update(bytes).digest("hex")),
           schemaJson: options.schemaJson,
         });
 
   return executeAIRequest<Omit<OllamaDetailedResponse, "cacheDurationMs">>({
     cacheFile: cache?.cacheFile,
-    decode: (value) => ollamaCachedResponse.parse(value),
+    decode: (value) => ({ ...ollamaCachedResponse.parse(value), files: options.files ?? [] }),
     processResult(result) {
       result.response = validateStructuredResponse(result.response, options.schemaJson);
       return processGeneration(result, options.processResponse);

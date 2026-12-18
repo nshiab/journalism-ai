@@ -444,6 +444,14 @@ test("Ollama sends binary files in order and caches the complete request", async
     messages: [{ images: files.map(({ type }) => Buffer.from(type).toString("base64")) }],
   });
   expect(await askOllama("read", { ...options, files })).toMatchObject({ files, fromCache: true });
+  writeFileSync("new-location.pdf", "pdf");
+  const moved = files.map((file) =>
+    file.type === "pdf" ? { ...file, path: "new-location.pdf" } : file,
+  );
+  expect(await askOllama("read", { ...options, files: moved })).toMatchObject({
+    files: moved,
+    fromCache: true,
+  });
   writeFileSync("report.pdf", "edited");
   expect((await askOllama("read", { ...options, files })).fromCache).toBe(false);
   expect(requests).toHaveLength(3);
