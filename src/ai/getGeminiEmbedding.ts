@@ -16,8 +16,7 @@ import scheduledGeminiHttpOptions from "./helpers/scheduledGeminiHttpOptions.ts"
  * with an explicit API key for Vertex Express Mode.
  *
  * Set `file.type` explicitly. Local text is read as UTF-8. Image, audio and
- * video MIME types are inferred from the extension. Gemini determines which
- * formats and Cloud Storage URIs (`gs://`) it can process.
+ * video MIME types are inferred from the extension.
  *
  * Vertex AI requests always disable automatic truncation. Split long documents
  * or recordings into smaller parts and embed each part separately. If Vertex AI

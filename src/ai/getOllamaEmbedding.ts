@@ -7,8 +7,7 @@ import { requestEmbedding } from "./helpers/embeddingCache.ts";
  * Gets one embedding for text or a local file using Ollama.
  *
  * Set `file.type` to read a local file. Text is read as UTF-8. Other files
- * are sent to Ollama without conversion. Supported formats depend on your
- * model and Ollama version.
+ * are sent to Ollama without conversion.
  *
  * Automatic truncation is always disabled. Ollama rejects inputs that exceed
  * the context window. Split long documents or recordings into smaller parts

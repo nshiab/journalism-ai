@@ -511,8 +511,8 @@ Pass a custom `Ollama` instance via the `ollama` option to target a
 non-default host.
 
 Pass local files via `files: [{ path, type }]`. Text files become separate
-messages. Binary files go through Ollama's `images` field. Format support
-depends on the server and model. PDF text is not extracted locally.
+messages. Binary files go through Ollama's `images` field.
+PDF text is not extracted locally.
 
 `durationMs` measures the original model request. On a cache hit,
 `cacheDurationMs` measures reading and validating the saved response,
@@ -773,7 +773,7 @@ const identity = getEmbeddingIdentity({
 
 > **getGeminiEmbedding**(`input`, `options?`): `Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `durationMs`: `number` \| `null`; `embedding`: `number`[]; `estimatedCost`: `number` \| `null`; `fromCache`: `boolean`; `model`: `string`; `promptTokenCount`: `number` \| `null`; `totalTokens`: `number` \| `null`; \}\>
 
-Defined in: [getGeminiEmbedding.ts:76](https://github.com/nshiab/journalism-ai/blob/v4.0.3/src/ai/getGeminiEmbedding.ts#L76)
+Defined in: [getGeminiEmbedding.ts:75](https://github.com/nshiab/journalism-ai/blob/v4.0.3/src/ai/getGeminiEmbedding.ts#L75)
 
 Gets one embedding for text or a file with the Gemini Developer API or
 Google Cloud Agent Platform (Vertex AI).
@@ -784,8 +784,7 @@ by default. Pass `vertex: false` to select the Developer API, or `vertex: true`
 with an explicit API key for Vertex Express Mode.
 
 Set `file.type` explicitly. Local text is read as UTF-8. Image, audio and
-video MIME types are inferred from the extension. Gemini determines which
-formats and Cloud Storage URIs (`gs://`) it can process.
+video MIME types are inferred from the extension.
 
 Vertex AI requests always disable automatic truncation. Split long documents
 or recordings into smaller parts and embed each part separately. If Vertex AI
@@ -924,13 +923,12 @@ console.log(clip.embedding);
 
 > **getOllamaEmbedding**(`input`, `options?`): `Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `durationMs`: `number` \| `null`; `embedding`: `number`[]; `fromCache`: `boolean`; `model`: `string`; `promptTokenCount`: `number` \| `null`; `totalTokens`: `number` \| `null`; \}\>
 
-Defined in: [getOllamaEmbedding.ts:47](https://github.com/nshiab/journalism-ai/blob/v4.0.3/src/ai/getOllamaEmbedding.ts#L47)
+Defined in: [getOllamaEmbedding.ts:46](https://github.com/nshiab/journalism-ai/blob/v4.0.3/src/ai/getOllamaEmbedding.ts#L46)
 
 Gets one embedding for text or a local file using Ollama.
 
 Set `file.type` to read a local file. Text is read as UTF-8. Other files
-are sent to Ollama without conversion. Supported formats depend on your
-model and Ollama version.
+are sent to Ollama without conversion.
 
 Automatic truncation is always disabled. Ollama rejects inputs that exceed
 the context window. Split long documents or recordings into smaller parts

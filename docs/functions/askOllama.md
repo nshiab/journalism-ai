@@ -21,8 +21,8 @@ Pass a custom `Ollama` instance via the `ollama` option to target a
 non-default host.
 
 Pass local files via `files: [{ path, type }]`. Text files become separate
-messages. Binary files go through Ollama's `images` field. Format support
-depends on the server and model. PDF text is not extracted locally.
+messages. Binary files go through Ollama's `images` field.
+PDF text is not extracted locally.
 
 `durationMs` measures the original model request. On a cache hit,
 `cacheDurationMs` measures reading and validating the saved response,

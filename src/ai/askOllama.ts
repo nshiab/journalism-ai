@@ -40,8 +40,8 @@ type OllamaDetailedResponse = Awaited<ReturnType<typeof askOllama>>;
  * non-default host.
  *
  * Pass local files via `files: [{ path, type }]`. Text files become separate
- * messages. Binary files go through Ollama's `images` field. Format support
- * depends on the server and model. PDF text is not extracted locally.
+ * messages. Binary files go through Ollama's `images` field.
+ * PDF text is not extracted locally.
  *
  * `durationMs` measures the original model request. On a cache hit,
  * `cacheDurationMs` measures reading and validating the saved response,
