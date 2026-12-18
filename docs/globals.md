@@ -1,8 +1,8 @@
-[**Journalism AI v4.0.3**](index.md)
+[**Journalism AI v4.0.4**](index.md)
 
 ***
 
-# Journalism AI v4.0.3
+# Journalism AI v4.0.4
 
 ## AI
 
