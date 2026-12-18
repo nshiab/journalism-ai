@@ -36,8 +36,8 @@ type OllamaDetailedResponse = Awaited<ReturnType<typeof askOllama>>;
  * Pass a custom `Ollama` instance via the `ollama` option to target a
  * non-default host.
  *
- * **File handling**: pass local files via `files: [{ path, type }]`. Only `"image"`
- * and `"text"` types are supported for now.
+ * Pass local files via `files: [{ path, type }]`. Only `"image"` and `"text"`
+ * are supported. Other file types throw before cache lookup or dispatch.
  *
  * `durationMs` measures the original model request. On a cache hit,
  * `cacheDurationMs` measures reading and validating the saved response,
@@ -197,6 +197,10 @@ export default async function askOllama(
     } else if (type === "image") {
       message.images = message.images ?? [];
       message.images.push(readFileSync(path, { encoding: "base64" }));
+    } else {
+      throw new Error(
+        `askOllama() does not support "${String(type)}" files. Use "image" or "text".`,
+      );
     }
   }
 

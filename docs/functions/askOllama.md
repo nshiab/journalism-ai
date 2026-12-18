@@ -18,8 +18,8 @@ variable or pass `model` directly.
 Pass a custom `Ollama` instance via the `ollama` option to target a
 non-default host.
 
-**File handling**: pass local files via `files: [{ path, type }]`. Only `"image"`
-and `"text"` types are supported for now.
+Pass local files via `files: [{ path, type }]`. Only `"image"` and `"text"`
+are supported. Other file types throw before cache lookup or dispatch.
 
 `durationMs` measures the original model request. On a cache hit,
 `cacheDurationMs` measures reading and validating the saved response,

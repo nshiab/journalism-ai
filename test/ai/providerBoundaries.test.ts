@@ -349,6 +349,27 @@ test("Gemini pool retries a failed callback with a fresh model response", async 
   expect(requests).toHaveLength(2);
 });
 
+test.each(["pdf", "video", "audio"])(
+  "askOllama rejects %s attachments before dispatch or cache reuse",
+  async (type) => {
+    const requests: unknown[] = [];
+    const beforeRequest = vi.fn();
+    const prompt = `Read an unsupported ${type} attachment`;
+    const options = { model: "test-model", ollama: fakeOllama("plain answer", requests) };
+    await askOllama(prompt, options);
+    const invalid = { ...options, beforeRequest, files: [{ path: "missing", type }] };
+    // JavaScript callers can pass file types excluded by the TypeScript signature.
+    await expect(Reflect.apply(askOllama, undefined, [prompt, invalid])).rejects.toThrow(
+      /askOllama.*image.*text/,
+    );
+    await expect(Reflect.apply(askOllama, undefined, ["fresh prompt", invalid])).rejects.toThrow(
+      /askOllama.*image.*text/,
+    );
+    expect(beforeRequest).not.toHaveBeenCalled();
+    expect(requests).toHaveLength(1);
+  },
+);
+
 test("Ollama retains file order, reasoning, context, SDK overrides, and processor inference", async () => {
   const requests: unknown[] = [];
   writeFileSync("ollama-article.txt", "article text");
