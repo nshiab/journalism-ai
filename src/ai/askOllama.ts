@@ -1,5 +1,6 @@
 import getOllamaEndpoint from "./helpers/getOllamaEndpoint.ts";
 import { ollamaCachedResponse } from "./helpers/cachedResponse.ts";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import process from "node:process";
 import ollama, { Ollama, type ChatRequest } from "ollama";
@@ -29,7 +30,8 @@ type OllamaDetailedResponse = Awaited<ReturnType<typeof askOllama>>;
 
 /**
  * Interacts with a local Ollama model to perform a wide range of tasks.
- * Throws if Ollama reports that the response reached the token limit.
+ * Requests no input truncation or context shifting. Throws if Ollama reports
+ * that the response reached the token limit.
  *
  * Ollama must be running on the machine. Set the `AI_MODEL` environment
  * variable or pass `model` directly.
@@ -37,8 +39,9 @@ type OllamaDetailedResponse = Awaited<ReturnType<typeof askOllama>>;
  * Pass a custom `Ollama` instance via the `ollama` option to target a
  * non-default host.
  *
- * Pass local files via `files: [{ path, type }]`. Only `"image"` and `"text"`
- * are supported. Other file types throw before cache lookup or dispatch.
+ * Pass local files via `files: [{ path, type }]`. Text files become separate
+ * messages. Binary files go through Ollama's `images` field. Format support
+ * depends on the server and model. PDF text is not extracted locally.
  *
  * `durationMs` measures the original model request. On a cache hit,
  * `cacheDurationMs` measures reading and validating the saved response,
@@ -107,7 +110,7 @@ type OllamaDetailedResponse = Awaited<ReturnType<typeof askOllama>>;
  * @param options.model - Model name; defaults to `AI_MODEL` env var.
  * @param options.ollama - Custom `Ollama` instance targeting a specific host.
  * @param options.systemPrompt - Optional system prompt.
- * @param options.files - Files to send alongside the prompt. Only `"image"` and `"text"` types are supported (local paths only; no GCS, audio, video, or PDF). Text files are sent as separate user messages after the prompt; images are sent as attachments to the prompt message.
+ * @param options.files - Local files to send alongside the prompt. Each entry has a `path` and a `type` (`"image"`, `"video"`, `"audio"`, `"pdf"`, or `"text"`). Omit `ollamaParameters.messages` when using `files`.
  * @param options.schemaJson - JSON schema for structured output.
  * @param options.contextWindow - Override the model's context window size.
  * @param options.thinkingLevel - Enables reasoning. Pass `true` for models that only support on/off, or `"low"`, `"medium"`, or `"high"` for granular control.
@@ -122,7 +125,7 @@ export default function askOllama<TResponse = unknown>(
     systemPrompt?: string;
     model?: string;
     ollama?: unknown;
-    files?: { path: string; type: "image" | "text" }[];
+    files?: { path: string; type: "image" | "video" | "audio" | "pdf" | "text" }[];
     schemaJson?: unknown;
     /** Cache the original model response after successful processing. Defaults to true. */
     cache?: boolean;
@@ -144,7 +147,7 @@ export default function askOllama<TResponse = unknown>(
   thinkingLevel: boolean | "low" | "medium" | "high" | null;
   contextWindow: number | null;
   temperature: number;
-  files: { path: string; type: "image" | "text" }[];
+  files: { path: string; type: "image" | "video" | "audio" | "pdf" | "text" }[];
   promptTokenCount: number;
   outputTokenCount: number;
   totalTokens: number;
@@ -165,6 +168,11 @@ export default async function askOllama(
     schemaJson: structuredClone(options.schemaJson),
     ollamaParameters: structuredClone(options.ollamaParameters),
   };
+  if (options.files?.length && options.ollamaParameters?.messages !== undefined) {
+    throw new Error(
+      "Use either files or ollamaParameters.messages. The latter replaces the entire message.",
+    );
+  }
   const client = options.ollama instanceof Ollama ? options.ollama : ollama;
 
   const model = options.ollamaParameters?.model ?? options.model ?? process.env.AI_MODEL;
@@ -182,7 +190,8 @@ export default async function askOllama(
     : prompt;
 
   // Build message
-  const message: { role: string; content: string; images?: string[] } = {
+  const media: Buffer[] = [];
+  const message: { role: string; content: string; images?: Uint8Array[] } = {
     role: "user",
     content: groundedPrompt,
   };
@@ -195,13 +204,8 @@ export default async function askOllama(
         role: "user",
         content: `Content from ${path}:\n${textContent}`,
       });
-    } else if (type === "image") {
-      message.images = message.images ?? [];
-      message.images.push(readFileSync(path, { encoding: "base64" }));
     } else {
-      throw new Error(
-        `askOllama() does not support "${String(type)}" files. Use "image" or "text".`,
-      );
+      media.push(readFileSync(path));
     }
   }
 
@@ -226,8 +230,10 @@ export default async function askOllama(
     options: { temperature: options.temperature ?? 0, num_ctx: options.contextWindow },
     think: options.thinkingLevel,
     ...options.ollamaParameters,
+    truncate: false,
+    shift: false,
     stream: false,
-  } satisfies ChatRequest;
+  } satisfies ChatRequest & { truncate: false; shift: false };
   const cache =
     options.cache === false
       ? undefined
@@ -235,6 +241,8 @@ export default async function askOllama(
           provider: "ollama",
           endpoint: getOllamaEndpoint(client),
           request,
+          files: options.files,
+          media: media.map((bytes) => createHash("sha256").update(bytes).digest("hex")),
           schemaJson: options.schemaJson,
         });
 
@@ -246,6 +254,7 @@ export default async function askOllama(
       return processGeneration(result, options.processResponse);
     },
     send: async () => {
+      if (media.length) message.images = media;
       const { result, durationMs } = await dispatchRequest(options.beforeRequest, () =>
         client.chat(request),
       );

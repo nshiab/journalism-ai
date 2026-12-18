@@ -12,9 +12,9 @@ Defined in: [getOllamaEmbedding.ts:47](https://github.com/nshiab/journalism-ai/b
 
 Gets one embedding for text or a local file using Ollama.
 
-Set `file.type` to read UTF-8 text, an image or audio. Media is passed to
-the model without conversion. Supported formats depend on your model and
-Ollama version. PDFs and videos are rejected before sending a request.
+Set `file.type` to read a local file. Text is read as UTF-8. Other files
+are sent to Ollama without conversion. Supported formats depend on your
+model and Ollama version.
 
 Automatic truncation is always disabled. Ollama rejects inputs that exceed
 the context window. Split long documents or recordings into smaller parts
@@ -60,13 +60,13 @@ Number of tokens in the context window. Defaults to Ollama's setting.
 
 #### file?
 
-\{ `type`: `"image"` \| `"audio"` \| `"text"`; `videoMetadata?`: `undefined`; \}
+\{ `type`: `"image"` \| `"video"` \| `"audio"` \| `"pdf"` \| `"text"`; `videoMetadata?`: `undefined`; \}
 
 Read a local file of this type.
 
 #### file.type
 
-`"image"` \| `"audio"` \| `"text"`
+`"image"` \| `"video"` \| `"audio"` \| `"pdf"` \| `"text"`
 
 #### file.videoMetadata?
 

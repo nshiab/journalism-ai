@@ -1,5 +1,4 @@
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
 import { z } from "zod";
 import { executeAIRequest, initCache } from "./cache.ts";
 
@@ -10,12 +9,6 @@ export function transcriptionModel(model = process.env.AI_TRANSCRIPTION_MODEL) {
     );
   }
   return model;
-}
-
-export async function readRecording(path: string) {
-  const audio = await readFile(path);
-  if (!audio.length) throw new Error("The recording is empty.");
-  return audio;
 }
 
 export const timedText = z

@@ -208,14 +208,19 @@ test("Gemini appends local and GCS files in input order and merges SDK overrides
   expect(result.thinkingLevel).toBeNull();
 });
 
-test("Gemini sends the image MIME type for screenshots and WebP files", async () => {
+test("Gemini uses the file extension for MIME hints and forwards unknown formats", async () => {
   const requests = mockGemini();
   writeFileSync("screen.PNG", "image");
+  writeFileSync("speech.WAV", "audio");
+  writeFileSync("scan.unknown", "scan");
   await askGemini("extract", {
     ...geminiOptions,
     files: [
       { path: "screen.PNG", type: "image" },
       { path: "https://example.org/photo.webp?width=1", type: "image" },
+      { path: "speech.WAV", type: "audio" },
+      { path: "gs://bucket/clip.mov", type: "video" },
+      { path: "scan.unknown", type: "image" },
     ],
   });
   expect(requests[0]).toMatchObject({
@@ -225,6 +230,14 @@ test("Gemini sends the image MIME type for screenshots and WebP files", async ()
           { text: "extract" },
           { inlineData: { mimeType: "image/png" } },
           { fileData: { mimeType: "image/webp" } },
+          { inlineData: { mimeType: "audio/wav" } },
+          { fileData: { mimeType: "video/quicktime" } },
+          {
+            inlineData: {
+              mimeType: "application/octet-stream",
+              data: Buffer.from("scan").toString("base64"),
+            },
+          },
         ],
       },
     ],
@@ -397,26 +410,58 @@ test("Gemini pool retries a failed callback with a fresh model response", async 
   expect(requests).toHaveLength(2);
 });
 
-test.each(["pdf", "video", "audio"])(
-  "askOllama rejects %s attachments before dispatch or cache reuse",
-  async (type) => {
-    const requests: unknown[] = [];
-    const beforeRequest = vi.fn();
-    const prompt = `Read an unsupported ${type} attachment`;
-    const options = { model: "test-model", ollama: fakeOllama("plain answer", requests) };
-    await askOllama(prompt, options);
-    const invalid = { ...options, beforeRequest, files: [{ path: "missing", type }] };
-    // JavaScript callers can pass file types excluded by the TypeScript signature.
-    await expect(Reflect.apply(askOllama, undefined, [prompt, invalid])).rejects.toThrow(
-      /askOllama.*image.*text/,
-    );
-    await expect(Reflect.apply(askOllama, undefined, ["fresh prompt", invalid])).rejects.toThrow(
-      /askOllama.*image.*text/,
-    );
-    expect(beforeRequest).not.toHaveBeenCalled();
-    expect(requests).toHaveLength(1);
-  },
-);
+test("raw message overrides cannot silently discard attachments", async () => {
+  const files = [{ path: "report.pdf", type: "pdf" }] satisfies NonNullable<
+    Parameters<typeof askOllama>[1]
+  >["files"];
+  const beforeRequest = vi.fn();
+  await expect(
+    askOllama("read", { model: "test", files, beforeRequest, ollamaParameters: { messages: [] } }),
+  ).rejects.toThrow("ollamaParameters.messages");
+  await expect(
+    askGemini("read", {
+      ...geminiOptions,
+      files,
+      beforeRequest,
+      geminiParameters: { contents: "replacement" },
+    }),
+  ).rejects.toThrow("geminiParameters.contents");
+  expect(beforeRequest).not.toHaveBeenCalled();
+});
+
+test("Ollama sends binary files in order and caches the complete request", async () => {
+  const requests: unknown[] = [];
+  const options = { model: "test-model", ollama: fakeOllama("answer", requests) };
+  const files = [
+    { path: "report.pdf", type: "pdf" },
+    { path: "clip.mp4", type: "video" },
+    { path: "audio.wav", type: "audio" },
+  ] satisfies NonNullable<Parameters<typeof askOllama>[1]>["files"];
+  for (const { path, type } of files) writeFileSync(path, type);
+  await askOllama("read", options);
+  await askOllama("read", { ...options, files });
+  expect(requests[1]).toMatchObject({
+    messages: [{ images: files.map(({ type }) => Buffer.from(type).toString("base64")) }],
+  });
+  expect(await askOllama("read", { ...options, files })).toMatchObject({ files, fromCache: true });
+  writeFileSync("report.pdf", "edited");
+  expect((await askOllama("read", { ...options, files })).fromCache).toBe(false);
+  expect(requests).toHaveLength(3);
+});
+
+test("Ollama reports its own attachment errors and failed requests are retried", async () => {
+  const fetch = vi.fn(async () =>
+    Response.json({ error: "Model rejected this file" }, { status: 400 }),
+  );
+  const ollama = new Ollama({ host: "http://offline.example:11434", fetch });
+  writeFileSync("report.pdf", "%PDF");
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await expect(
+      askOllama("extract", { model: "test", ollama, files: [{ path: "report.pdf", type: "pdf" }] }),
+    ).rejects.toThrow("Model rejected this file");
+  }
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
 
 test("Ollama retains file order, reasoning, context, SDK overrides, and processor inference", async () => {
   const requests: unknown[] = [];
@@ -448,6 +493,8 @@ test("Ollama retains file order, reasoning, context, SDK overrides, and processo
   });
   expect(requests[0]).toMatchObject({
     stream: false,
+    truncate: false,
+    shift: false,
     think: "low",
     keep_alive: "5m",
     options: { temperature: 0.3, num_ctx: 8192 },

@@ -35,7 +35,13 @@ export function getEmbeddingIdentity(
       embeddingEndpoint?: string;
       embed(request: {
         model: string;
-        input: string | string[] | { image: string } | { audio: string };
+        input:
+          | string
+          | string[]
+          | { image: string }
+          | { audio: string }
+          | { video: string }
+          | { pdf: string };
         options?: { num_ctx?: number };
       }): Promise<{ embeddings: number[][]; prompt_eval_count?: number; total_duration?: number }>;
     };

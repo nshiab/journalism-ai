@@ -94,22 +94,52 @@ test("rejects empty query and fragment delimiters before dispatch", async () => 
   expect(fetch).not.toHaveBeenCalled();
 });
 
-test("fails before dispatch on unsupported sources, empty audio, missing model or a rejected hook", async () => {
-  const beforeRequest = vi.fn();
-  for (const path of ["gs://archive/test.wav", "music.mp3", "movie.mp4"]) {
-    await expect(transcribeOllama(path, { beforeRequest })).rejects.toThrow(/local WAV/);
+test.each([
+  { suffix: ".mp3", data: "audio", mimeType: "audio/mpeg" },
+  { suffix: ".MP4", data: "clip", mimeType: "video/mp4" },
+  { suffix: ".unknown", data: "speech", mimeType: "application/octet-stream" },
+  { suffix: ".wav", data: "", mimeType: "audio/wav" },
+])(
+  "lets Ollama validate recording$suffix and propagates its error",
+  async ({ suffix, data, mimeType }) => {
+    const path = "interview" + suffix;
+    writeFileSync(path, data);
+    fetch.mockResolvedValueOnce(new Response("Invalid recording", { status: 400 }));
+    await expect(transcribeOllama(path)).rejects.toThrow(/400.*Invalid recording/);
+    const [, { body }] = fetch.mock.calls[0];
+    if (!(body instanceof FormData)) throw new Error("Expected multipart body");
+    const file = body.get("file");
+    if (!(file instanceof File)) throw new Error("Expected recording");
+    expect(file.name).toBe("recording" + suffix);
+    expect(file.type).toBe(mimeType);
+    expect(await file.text()).toBe(data);
+    expect((await transcribeOllama(path)).fromCache).toBe(false);
+  },
+);
+
+test("keeps identical content with different upload extensions separate in the cache", async () => {
+  const audio = readFileSync(recording);
+  for (const path of ["speech.unknown", "speech.other"]) {
+    writeFileSync(path, audio);
+    expect((await transcribeOllama(path)).fromCache).toBe(false);
   }
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+test("fails before dispatch on missing local files, invalid settings or a rejected hook", async () => {
+  const beforeRequest = vi.fn();
+  await expect(transcribeOllama("gs://archive/test.wav", { beforeRequest })).rejects.toThrow(
+    /local file/,
+  );
+  await expect(transcribeOllama("missing.mp3", { beforeRequest })).rejects.toThrow(/ENOENT/);
   await expect(
     Reflect.apply(transcribeOllama, undefined, [recording, { ollama: {}, beforeRequest }]),
   ).rejects.toThrow(/ollama.host/);
-  writeFileSync(recording, "");
-  await expect(transcribeOllama(recording, { beforeRequest })).rejects.toThrow(/empty/);
   vi.stubEnv("AI_TRANSCRIPTION_MODEL", undefined);
   await expect(transcribeOllama(recording, { beforeRequest })).rejects.toThrow(
     /AI_TRANSCRIPTION_MODEL/,
   );
   expect(beforeRequest).not.toHaveBeenCalled();
-  writeFileSync(recording, "speech");
   await expect(
     transcribeOllama(recording, {
       model,

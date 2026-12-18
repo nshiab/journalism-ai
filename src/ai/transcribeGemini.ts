@@ -1,26 +1,17 @@
 import { AudioTranscriptionConfigMode, GoogleGenAI } from "@google/genai";
-import { extname } from "node:path";
+import { readFile } from "node:fs/promises";
 import { z } from "zod";
 import { dispatchRequest } from "./helpers/cache.ts";
 import estimateGeminiCost from "./helpers/estimateGeminiCost.ts";
+import getFileMimeType from "./helpers/getFileMimeType.ts";
 import getGeminiBackend from "./helpers/getGeminiBackend.ts";
 import readVertexCredentials from "./helpers/readVertexCredentials.ts";
 import {
-  readRecording,
   requestTranscription,
   timedText,
   transcription,
   transcriptionModel,
 } from "./helpers/transcription.ts";
-
-const mimeTypes: Record<string, string> = {
-  ".wav": "audio/wav",
-  ".mp3": "audio/mpeg",
-  ".m4a": "audio/m4a",
-  ".flac": "audio/flac",
-  ".aac": "audio/aac",
-  ".ogg": "audio/ogg",
-};
 
 const offset = z
   .string()
@@ -57,7 +48,7 @@ const resultSchema = transcription.extend({
 });
 
 /**
- * Transcribes a WAV, MP3, M4A, FLAC, AAC or OGG recording with Gemini.
+ * Transcribes a recording with Gemini.
  * Local files are sent inline.
  * Set `AI_TRANSCRIPTION_MODEL` or pass `model` to select a model that supports
  * verbatim transcription with word timestamps.
@@ -101,7 +92,7 @@ const resultSchema = transcription.extend({
  * console.log(result.words);
  * ```
  *
- * @param recording - Local audio file path or Cloud Storage URI (Vertex AI only).
+ * @param recording - Local recording path or Cloud Storage URI (`gs://`).
  * @param options.model - Transcription model. Defaults to `AI_TRANSCRIPTION_MODEL`.
  * @param options.apiKey - Gemini API key. Defaults to `AI_KEY` for key authentication.
  * @param options.vertex - Use Vertex AI. Providing service account credentials enables Vertex AI.
@@ -152,18 +143,12 @@ export default async function transcribeGemini(
     throw new Error("Vertex AI credentials require a project and location.");
   }
   const remote = recording.startsWith("gs://");
-  if (remote && !vertex) throw new Error("Cloud Storage (gs://) recordings require Vertex AI.");
-  const mimeType =
-    mimeTypes[extname(remote ? new URL(recording).pathname : recording).toLowerCase()];
-  if (!mimeType)
-    throw new Error(
-      "Unsupported Gemini recording. Extract the audio as WAV, MP3, M4A, FLAC, AAC or OGG.",
-    );
+  const mimeType = getFileMimeType(recording);
   const credentials =
     options.credentials === undefined
       ? undefined
       : await readVertexCredentials(options.credentials);
-  const audio = remote ? recording : await readRecording(recording);
+  const audio = remote ? recording : await readFile(recording);
   const config = {
     audioTranscriptionConfig: {
       mode: AudioTranscriptionConfigMode.VERBATIM,

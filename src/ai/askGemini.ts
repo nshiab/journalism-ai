@@ -1,7 +1,6 @@
 import { geminiCachedResponse } from "./helpers/cachedResponse.ts";
 import { readFileSync } from "node:fs";
-import { extname } from "node:path";
-import { imageMimeTypes } from "./helpers/imageMimeTypes.ts";
+import getFileMimeType from "./helpers/getFileMimeType.ts";
 import process from "node:process";
 import {
   type ContentListUnion,
@@ -184,7 +183,7 @@ export type AskGeminiOptions<ResponseValue = unknown> = NonNullable<
  * @param options.project - GCP project ID; defaults to `AI_PROJECT` env var.
  * @param options.location - GCP location; defaults to `AI_LOCATION` env var.
  * @param options.webSearch - Enable web search grounding (extra cost).
- * @param options.files - Files to send alongside the prompt, in order. Each entry has a `path` (local path, `gs://` URI, or HTTP(S) URL) and a `type` (`"image"`, `"video"`, `"audio"`, `"pdf"`, or `"text"`). For YouTube URLs and other video files, you can set `videoMetadata` with `startOffset`, `endOffset`, and `fps`. All files are appended as separate content parts after the prompt.
+ * @param options.files - Files to send alongside the prompt, in order. Each entry has a `path` (local path, `gs://` URI, or HTTP(S) URL) and a `type` (`"image"`, `"video"`, `"audio"`, `"pdf"`, or `"text"`). For YouTube URLs and other video files, you can set `videoMetadata` with `startOffset`, `endOffset`, and `fps`. All files are appended as separate content parts after the prompt. Omit `geminiParameters.contents` when using `files`.
  * @param options.schemaJson - Zod JSON schema for structured output.
  * @param options.thinkingBudget - Reasoning token budget for models that accept budgets. Use `0` to disable thinking where supported, `-1` for a dynamic budget, or a positive number for a fixed budget. An explicit `thinkingLevel` takes precedence.
  * @param options.thinkingLevel - Use `"minimal"`, `"low"`, `"medium"`, or `"high"` as supported by the model. Defaults to `"low"` when no budget is supplied. Set a level explicitly to request thought summaries.
@@ -320,6 +319,11 @@ export default async function askGemini(
   const overrides = bypassCache
     ? options.geminiParameters
     : structuredClone(options.geminiParameters);
+  if (options.files?.length && options.geminiParameters?.contents !== undefined) {
+    throw new Error(
+      "Use either files or geminiParameters.contents. The latter replaces the entire message.",
+    );
+  }
   // Auth
   let client: GoogleGenAI;
   let account: string | undefined;
@@ -370,25 +374,18 @@ export default async function askGemini(
   // Build contents
   const contents: ContentListUnion = [];
 
-  const mimeTypes: Record<GeminiFile["type"], string> = {
-    image: "image/jpeg",
-    audio: "audio/mp3",
-    video: "video/mp4",
-    pdf: "application/pdf",
-    text: "text/plain",
-  };
-
   contents.push(prompt);
 
   for (const { path, type, videoMetadata } of options.files ?? []) {
-    const filename = URL.parse(path)?.pathname ?? path;
-    const mimeType =
-      type === "image"
-        ? (imageMimeTypes[extname(filename).toLowerCase()] ?? mimeTypes.image)
-        : mimeTypes[type];
+    const mimeType = getFileMimeType(path, type);
     const metadata = type === "video" && videoMetadata ? { videoMetadata } : {};
     if (path.startsWith("gs://") || /^https?:\/\//i.test(path)) {
-      contents.push({ fileData: { fileUri: path, mimeType }, ...metadata });
+      // Links such as YouTube URLs may have no file extension.
+      const fileData =
+        mimeType === "application/octet-stream" && /^https?:/i.test(path)
+          ? { fileUri: path }
+          : { fileUri: path, mimeType };
+      contents.push({ fileData, ...metadata });
     } else if (type === "text") {
       contents.push(readFileSync(path, { encoding: "utf-8" }));
     } else {

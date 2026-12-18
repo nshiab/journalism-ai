@@ -8,9 +8,9 @@
 
 > **transcribeGemini**(`recording`, `options?`): `Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `durationMs`: `number`; `estimatedCost`: `number` \| `null`; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number` \| `null`; `promptTokenCount`: `number` \| `null`; `text`: `string`; `totalTokens`: `number` \| `null`; `words`: `object`[]; \}\>
 
-Defined in: [transcribeGemini.ts:119](https://github.com/nshiab/journalism-ai/blob/v4.0.3/src/ai/transcribeGemini.ts#L119)
+Defined in: [transcribeGemini.ts:110](https://github.com/nshiab/journalism-ai/blob/v4.0.3/src/ai/transcribeGemini.ts#L110)
 
-Transcribes a WAV, MP3, M4A, FLAC, AAC or OGG recording with Gemini.
+Transcribes a recording with Gemini.
 Local files are sent inline.
 Set `AI_TRANSCRIPTION_MODEL` or pass `model` to select a model that supports
 verbatim transcription with word timestamps.
@@ -45,7 +45,7 @@ Fresh requests return `null` for `cacheDurationMs`.
 
 `string`
 
-Local audio file path or Cloud Storage URI (Vertex AI only).
+Local recording path or Cloud Storage URI (`gs://`).
 
 ### options?
 
