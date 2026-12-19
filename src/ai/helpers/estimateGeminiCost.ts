@@ -24,6 +24,7 @@ export default function estimateGeminiCost(
     { model: "gemini-4-neon", input: 3.0, output: 15.0 },
     { model: "gemini-4-neon-cyber-permissive", input: 3.0, output: 15.0 },
     { model: "gemini-4-hydrogen", input: 1.5, output: 7.5 },
+    { model: "gemini-helium", input: 1.5, output: 7.5 },
     { model: "gemini-4-argon", input: 4.0, output: 20.0 },
     { model: "gemini-4-argon-cyber-permissive", input: 4.0, output: 20.0 },
     { model: "gemini-3.8-flash-cyber", ...flashRates },

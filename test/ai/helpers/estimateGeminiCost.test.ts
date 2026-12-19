@@ -38,6 +38,7 @@ test.each([
   { model: "gemini-4-neon", input: 3, output: 15 },
   { model: "gemini-4-neon-cyber-permissive", input: 3, output: 15 },
   { model: "gemini-4-hydrogen", input: 1.5, output: 7.5 },
+  { model: "gemini-helium", input: 1.5, output: 7.5 },
   { model: "gemini-4-argon", input: 4, output: 20 },
   { model: "gemini-4-argon-cyber-permissive", input: 4, output: 20 },
   { model: "gemini-3.8-flash-cyber", input: 1.5, output: 7.5 },
