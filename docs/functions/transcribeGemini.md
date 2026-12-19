@@ -1,4 +1,4 @@
-[**Journalism AI v4.0.4**](../index.md)
+[**Journalism AI v4.0.5**](../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **transcribeGemini**(`recording`, `options?`): `Promise`\<\{ `cacheDurationMs`: `number` \| `null`; `durationMs`: `number`; `estimatedCost`: `number` \| `null`; `fromCache`: `boolean`; `model`: `string`; `outputTokenCount`: `number` \| `null`; `promptTokenCount`: `number` \| `null`; `text`: `string`; `totalTokens`: `number` \| `null`; `words`: `object`[]; \}\>
 
-Defined in: [transcribeGemini.ts:110](https://github.com/nshiab/journalism-ai/blob/v4.0.4/src/ai/transcribeGemini.ts#L110)
+Defined in: [transcribeGemini.ts:110](https://github.com/nshiab/journalism-ai/blob/v4.0.5/src/ai/transcribeGemini.ts#L110)
 
 Transcribes a recording with Gemini.
 Local files are sent inline.

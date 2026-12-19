@@ -1,15 +1,15 @@
-# Journalism AI v4.0.4
+# Journalism AI v4.0.5
 
 > Useful TypeScript functions for journalism projects. This library focuses on AI.
 
-- [README](https://raw.githubusercontent.com/nshiab/journalism-ai/v4.0.4/README.md): Installation, examples and usage.
+- [README](https://raw.githubusercontent.com/nshiab/journalism-ai/v4.0.5/README.md): Installation, examples and usage.
 
 ## API
-- [askGemini](https://raw.githubusercontent.com/nshiab/journalism-ai/v4.0.4/docs/functions/askGemini.md): askGemini function
-- [askGeminiPool](https://raw.githubusercontent.com/nshiab/journalism-ai/v4.0.4/docs/functions/askGeminiPool.md): askGeminiPool function
-- [askOllama](https://raw.githubusercontent.com/nshiab/journalism-ai/v4.0.4/docs/functions/askOllama.md): askOllama function
-- [getEmbeddingIdentity](https://raw.githubusercontent.com/nshiab/journalism-ai/v4.0.4/docs/functions/getEmbeddingIdentity.md): getEmbeddingIdentity function
-- [getGeminiEmbedding](https://raw.githubusercontent.com/nshiab/journalism-ai/v4.0.4/docs/functions/getGeminiEmbedding.md): getGeminiEmbedding function
-- [getOllamaEmbedding](https://raw.githubusercontent.com/nshiab/journalism-ai/v4.0.4/docs/functions/getOllamaEmbedding.md): getOllamaEmbedding function
-- [transcribeGemini](https://raw.githubusercontent.com/nshiab/journalism-ai/v4.0.4/docs/functions/transcribeGemini.md): transcribeGemini function
-- [transcribeOllama](https://raw.githubusercontent.com/nshiab/journalism-ai/v4.0.4/docs/functions/transcribeOllama.md): transcribeOllama function
+- [askGemini](https://raw.githubusercontent.com/nshiab/journalism-ai/v4.0.5/docs/functions/askGemini.md): askGemini function
+- [askGeminiPool](https://raw.githubusercontent.com/nshiab/journalism-ai/v4.0.5/docs/functions/askGeminiPool.md): askGeminiPool function
+- [askOllama](https://raw.githubusercontent.com/nshiab/journalism-ai/v4.0.5/docs/functions/askOllama.md): askOllama function
+- [getEmbeddingIdentity](https://raw.githubusercontent.com/nshiab/journalism-ai/v4.0.5/docs/functions/getEmbeddingIdentity.md): getEmbeddingIdentity function
+- [getGeminiEmbedding](https://raw.githubusercontent.com/nshiab/journalism-ai/v4.0.5/docs/functions/getGeminiEmbedding.md): getGeminiEmbedding function
+- [getOllamaEmbedding](https://raw.githubusercontent.com/nshiab/journalism-ai/v4.0.5/docs/functions/getOllamaEmbedding.md): getOllamaEmbedding function
+- [transcribeGemini](https://raw.githubusercontent.com/nshiab/journalism-ai/v4.0.5/docs/functions/transcribeGemini.md): transcribeGemini function
+- [transcribeOllama](https://raw.githubusercontent.com/nshiab/journalism-ai/v4.0.5/docs/functions/transcribeOllama.md): transcribeOllama function

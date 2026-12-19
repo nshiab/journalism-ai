@@ -1,4 +1,4 @@
-**Journalism AI v4.0.4**
+**Journalism AI v4.0.5**
 
 ***
 
